@@ -19,6 +19,8 @@ A Homebrew third-party tap (`drod3763/tap`) hosting these packages:
 - **`Casks/quiver-launcher@beta.rb`** — Deprecated (`replacement_cask: "quiver-launcher"`) now that 4.x is stable; no updater. Pinned to the 4.0.0-beta.7 universal DMG and kept only so existing installs see the deprecation. Installs the same `Quiver Launcher.app` as the stable cask, so the two `conflicts_with` each other. Listed in `audit_exceptions/github_prerelease_allowlist.json` (`"any"`) so the prerelease audit passes; drop that entry when the cask file is removed
 - **`Casks/hint-control.rb`** — Cask for HINT Control, a Compose Multiplatform app for T-Mobile Home Internet gateways (the `aarch64` zip from `zacharee/HINTControl` GitHub Releases, Apple Silicon only; notarized; tags have no `v` prefix; the app self-updates via Sparkle, so the cask sets `auto_updates true`)
 
+Packages that must stay private (e.g. the invite-only `rex` beta) live in the separate private tap `drod3763/private` (repo `drod3763/homebrew-private`, checked out at `~/Projects/homebrew-private`). That repo is the pre-2026-11-04 `homebrew-tap` renamed, so it holds this tap's full earlier PR and commit history; this public repo was restarted from a single commit on 2026-11-04.
+
 ## Updating packages
 
 ### RAR (manual version bump required)
