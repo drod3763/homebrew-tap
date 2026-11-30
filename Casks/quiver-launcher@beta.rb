@@ -1,6 +1,6 @@
 cask "quiver-launcher@beta" do
-  version "4.0.0-beta.7"
-  sha256 "220fe4f1cbd418b3f9a29e532b00b6cc163796d9ef8e416e5c3e631488720e92"
+  version "4.0.0-beta.12"
+  sha256 "ef5c250914461b609f8164d61c013a6abc460d8a6f077771d22f2eef9d9650dd"
 
   url "https://github.com/tgeorgiadis/quiver-launcher/releases/download/v#{version}/QuiverLauncher_#{version}_universal.dmg"
   name "Quiver Launcher Beta"
