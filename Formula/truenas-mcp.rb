@@ -1,8 +1,8 @@
 class TruenasMcp < Formula
   desc "MCP server enabling AI models to interact with the TrueNAS API"
   homepage "https://github.com/truenas/truenas-mcp"
-  url "https://github.com/truenas/truenas-mcp/archive/refs/tags/v0.0.6.tar.gz"
-  sha256 "012e5195b5842c3b9ca62bb29ba7b349966fd15f449b189c4b4732594a39f9c0"
+  url "https://github.com/truenas/truenas-mcp/archive/refs/tags/v1.0.1.tar.gz"
+  sha256 "546789bf969a03e8559bc672263f4c9402e660c25578780c1616df5d8097b415"
   license "GPL-3.0-only"
 
   livecheck do
