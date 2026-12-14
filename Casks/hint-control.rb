@@ -1,11 +1,8 @@
 cask "hint-control" do
-  arch arm: "aarch64", intel: "amd64"
-
   version "1.17.3"
-  sha256 arm:   "ad38b065689d565a1cb283833d3fd8a14abd66b3aad42b84a8a49eb1decbd69d",
-         intel: "98d5482a2945024f6af2979238dc46993cfe8e4b21aab39f686ff082adafc4e6"
+  sha256 "ad38b065689d565a1cb283833d3fd8a14abd66b3aad42b84a8a49eb1decbd69d"
 
-  url "https://github.com/zacharee/HINTControl/releases/download/#{version}/hintcontrol-#{version}-mac-#{arch}.zip"
+  url "https://github.com/zacharee/HINTControl/releases/download/#{version}/hintcontrol-#{version}-mac-aarch64.zip"
   name "HINT Control"
   desc "View and control T-Mobile Home Internet gateways"
   homepage "https://github.com/zacharee/HINTControl"
@@ -17,6 +14,9 @@ cask "hint-control" do
 
   # The app ships a Sparkle updater (SUAutomaticallyUpdate) via its Conveyor packaging.
   auto_updates true
+  # Apple Silicon only: Homebrew moved Intel macOS to Tier 3 in September 2026, and this
+  # tap no longer ships or tests Intel Mac builds.
+  depends_on arch: :arm64
   depends_on :macos
 
   app "HINT Control.app"

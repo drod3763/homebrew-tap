@@ -27,15 +27,16 @@ concurrency:
 jobs:
   # Bumps the cask and freezes it as an artifact. Read-only token and no persisted git
   # credentials, so nothing that touches the upstream release can push or open PRs.
-  # No install step: casks need a macOS runner, and the GitHub asset digest check in the
-  # updater already pins integrity.
+  # No install step: the GitHub asset digest check in the updater already pins integrity.
   # Style/audit is the only gate; test-bot's install step (`--only-formulae`) doesn't
   # install casks either.
   resolve:
     # Only from main: the guards compare against main, and the PR must be built on it. A
     # dispatch from another branch would otherwise base the update branch on that history.
     if: github.ref == 'refs/heads/main'
-    runs-on: ubuntu-24.04
+    # macOS: `brew audit --cask` on Linux fetches Homebrew's x86_64_macos package API,
+    # which 404s since Homebrew dropped Intel macOS (Tier 3, September 2026).
+    runs-on: macos-26
     permissions:
       contents: read
     outputs:
@@ -140,7 +141,7 @@ jobs:
             echo "Unexpected version on main: $base_version" >&2
             exit 1
           fi
-          shas() { grep -Eo '(arm|intel):[[:space:]]+"[0-9a-f]{64}"' | tr -s ' '; }
+          shas() { grep -Eo 'sha256[[:space:]]+"[0-9a-f]{64}"' | tr -s ' '; }
           if [ "$VERSION" = "$base_version" ]; then
             if [ "$(shas <<<"$base")" != "$(shas < Casks/hint-control.rb)" ]; then
               echo "::error::main already pins ${VERSION} with different checksums; upstream may have replaced an asset. Edit the cask by hand."
@@ -173,7 +174,7 @@ jobs:
             exit 1
           fi
           git fetch --depth=1 origin "refs/heads/${branch}"
-          shas() { grep -Eo '(arm|intel):[[:space:]]+"[0-9a-f]{64}"' | tr -s ' '; }
+          shas() { grep -Eo 'sha256[[:space:]]+"[0-9a-f]{64}"' | tr -s ' '; }
           pinned="$(git show FETCH_HEAD:Casks/hint-control.rb | shas)"
           fresh="$(shas < Casks/hint-control.rb)"
           if [ -z "$pinned" ] || [ "$pinned" != "$fresh" ]; then

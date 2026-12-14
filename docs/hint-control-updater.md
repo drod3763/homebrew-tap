@@ -34,10 +34,9 @@ updater.
 
 ### Checking the app inside the zip
 
-The updater does not check that the `aarch64` zip contains ARM code or the `amd64` zip
-Intel code, and it does not launch the app. Those checks test upstream's build, not the
-tap's pin. They would need macOS runners and a ~100 MB extract per architecture on every
-run, and homebrew-cask's own autobump doesn't do them either. A broken or mislabelled
+The updater does not check that the `aarch64` zip contains ARM code, and it does not
+launch the app. Those checks test upstream's build, not the tap's pin. They would need a
+~100 MB extract on every run, and homebrew-cask's own autobump doesn't do them either. A broken or mislabelled
 release is an upstream bug, fixed by the next release. The app also updates itself
 through Sparkle, so a bad release reaches existing users whatever the cask pins.
 

@@ -16,7 +16,8 @@ fi
 
 # Fetch a GitHub API URL, adding the auth header only when a token is present (a token lifts
 # the unauthenticated rate limit shared by every job on a runner's public IP).
-gh_api_get() {
+gh_api_get()
+{
   if [[ -n "${GITHUB_TOKEN:-}" ]]
   then
     curl -fsSL -H "Authorization: Bearer ${GITHUB_TOKEN}" "$1"
@@ -25,7 +26,8 @@ gh_api_get() {
   fi
 }
 
-detect_latest() {
+detect_latest()
+{
   gh_api_get "https://api.github.com/repos/${upstream}/releases/latest" |
     ruby -rjson -e 'puts JSON.parse(STDIN.read).fetch("tag_name")'
 }
@@ -90,7 +92,8 @@ gh_api_get "https://api.github.com/repos/${upstream}/releases/tags/${tag}" >"${r
 # asset cannot land as a "valid" checksum. Fails closed if the asset or digest is missing.
 # Callers run this inside $(...), where bash disables errexit, so every step returns
 # explicitly on failure instead of relying on `set -e`.
-verified_sha() {
+verified_sha()
+{
   local asset="$1"
   local published sha listing
   local app_entry="HINT Control.app/Contents/Info.plist"
@@ -134,15 +137,14 @@ verified_sha() {
   printf '%s\n' "${sha}"
 }
 
+# Apple Silicon only: Homebrew moved Intel macOS to Tier 3 in September 2026.
 arm_sha="$(verified_sha "hintcontrol-${version}-mac-aarch64.zip")"
-intel_sha="$(verified_sha "hintcontrol-${version}-mac-amd64.zip")"
 
-CASK_PATH="${cask_path}" VERSION="${version}" ARM_SHA="${arm_sha}" INTEL_SHA="${intel_sha}" ruby -e '
+CASK_PATH="${cask_path}" VERSION="${version}" ARM_SHA="${arm_sha}" ruby -e '
 path = ENV.fetch("CASK_PATH")
 version = ENV.fetch("VERSION")
 arm_sha = ENV.fetch("ARM_SHA")
-intel_sha = ENV.fetch("INTEL_SHA")
-[arm_sha, intel_sha].each { |s| raise "Refusing to write malformed sha256 #{s.inspect}" unless s.match?(/\A[0-9a-f]{64}\z/) }
+raise "Refusing to write malformed sha256 #{arm_sha.inspect}" unless arm_sha.match?(/\A[0-9a-f]{64}\z/)
 
 # Read, check and write under one exclusive lock, so a concurrent run cannot slip a newer
 # pin in between the version checks and the write. The early downgrade check above only
@@ -156,26 +158,22 @@ raise "Failed to update #{path}: version line not found" unless content =~ /vers
 on_disk = content[/version "([^"]+)"/, 1]
 downgrade = Gem::Version.new(version) < Gem::Version.new(on_disk)
 abort "Refusing to downgrade #{on_disk} -> #{version}; set HINT_CONTROL_ALLOW_DOWNGRADE=1 to roll back" if downgrade && ENV["HINT_CONTROL_ALLOW_DOWNGRADE"] != "1"
-raise "Failed to update #{path}: arm sha256 not found" unless content =~ /arm:\s+"[0-9a-f]{64}"/
-raise "Failed to update #{path}: intel sha256 not found" unless content =~ /intel:\s+"[0-9a-f]{64}"/
+raise "Failed to update #{path}: sha256 line not found" unless content =~ /^  sha256 "[0-9a-f]{64}"$/
 
 # Same version, different bytes means upstream replaced assets under an existing tag.
 # Never re-pin that silently; accepting it takes a deliberate manual cask edit.
 # (Modifier-form Ruby only: the Homebrew shfmt wrapper mangles block if/end inside this string.)
 same_version = on_disk == version
-pinned = { "arm" => content[/arm:\s+"([0-9a-f]{64})"/, 1], "intel" => content[/intel:\s+"([0-9a-f]{64})"/, 1] }
-fresh = { "arm" => arm_sha, "intel" => intel_sha }
-changed = same_version ? pinned.keys.reject { |k| pinned[k] == fresh[k] } : []
-changed.each { |k| warn "#{k} asset for #{version} changed upstream: pinned #{pinned[k]}, now #{fresh[k]}" }
-abort "Refusing to re-pin #{version}; edit the cask by hand if this replacement is legitimate" unless changed.empty?
+pinned = content[/^  sha256 "([0-9a-f]{64})"$/, 1]
+changed = same_version && pinned != arm_sha
+warn "aarch64 asset for #{version} changed upstream: pinned #{pinned}, now #{arm_sha}" if changed
+abort "Refusing to re-pin #{version}; edit the cask by hand if this replacement is legitimate" if changed
 
 updated = content.sub(/version "[^"]+"/, %(version "#{version}"))
-updated = updated.sub(/(arm:\s+)"[0-9a-f]{64}"/) { %(#{Regexp.last_match(1)}"#{arm_sha}") }
-updated = updated.sub(/(intel:\s+)"[0-9a-f]{64}"/) { %(#{Regexp.last_match(1)}"#{intel_sha}") }
+updated = updated.sub(/^  sha256 "[0-9a-f]{64}"$/, %(  sha256 "#{arm_sha}"))
 
 raise "Failed to update #{path}: version" unless updated.include?(%(version "#{version}"))
-raise "Failed to update #{path}: arm sha256" unless updated.include?(%("#{arm_sha}"))
-raise "Failed to update #{path}: intel sha256" unless updated.include?(%("#{intel_sha}"))
+raise "Failed to update #{path}: sha256" unless updated.include?(%(sha256 "#{arm_sha}"))
 
 # Write a complete, synced copy next to the cask and rename it into place, so a failed or
 # interrupted write leaves the original untouched.
@@ -186,4 +184,4 @@ File.rename(tmp, path)
 lock.close
 '
 
-printf 'Updated %s to %s (arm %s, intel %s)\n' "${cask_path}" "${version}" "${arm_sha}" "${intel_sha}"
+printf 'Updated %s to %s (aarch64 %s)\n' "${cask_path}" "${version}" "${arm_sha}"
