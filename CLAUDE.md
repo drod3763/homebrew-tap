@@ -9,7 +9,7 @@ A Homebrew third-party tap (`drod3763/tap`) hosting these packages:
 - **`Formula/rar.rb`** — Formula for the RAR CLI (downloads the prebuilt Apple Silicon binary from rarlab.com; macOS on ARM only)
 - **`Formula/truenas-mcp.rb`** — Formula for TrueNAS MCP server (builds from source via `go build`; requires Go)
 - **`Formula/humble-cli.rb`** — Formula for humble-cli, a CLI for downloading Humble Bundle purchases (builds from source via `go build`; requires Go; injects the version via `-X main.version` and installs bash/zsh/fish completions)
-- **`Formula/herdr-mx.rb`** — Formula for the herdr-mx fork (downloads prebuilt, minisign-signed binaries from GitHub Releases; Apple Silicon on macOS, ARM + x86_64 on Linux; self-update disabled by design, so updates ship through this tap)
+- **`Formula/herdr-mx.rb`** — Deprecated until `disable! date: "2027-12-14", because: :unmaintained` blocks installs: the herdr-mx fork is no longer maintained, so it has no updater and stays pinned to `v0.7.3-mx.1` (prebuilt binaries from GitHub Releases; Apple Silicon on macOS, ARM + x86_64 on Linux). Kept only so existing installs see the deprecation; remove the formula in a later change
 - **`Formula/git-delta-fork.rb`** — Formula for the drod3763 delta fork (HEAD-only; builds from source via `cargo`)
 - **`Formula/osewa.rb`** — Formula for osewa, persistent remote terminals over QUIC/TLS WebSocket (prebuilt gzipped binaries from `rjyo/osewa` GitHub Releases; Apple Silicon on macOS, ARM + x86_64 on Linux). Bundles the three shipped platform builds in `libexec/dist` (exported as `OSEWA_DIST`; `audit_exceptions/mismatched_binary_allowlist.json` allows the non-native ones there, which test-bot's installed-formula audit otherwise rejects) so `osewa login` can install on a host of any OS/arch. Self-update is disabled by design (`OSEWA_AUTO_UPDATE=off` in the `bin/osewa` wrapper and service env), so updates ship through this tap. Has a `service do` block, so the server runs via `brew services` rather than osewa's own `osewa service install`
 - **`Casks/openin-helper.rb`** — Cask for OpenIn Helper macOS app (downloaded from loshadki.app appcast)
@@ -74,21 +74,6 @@ scripts/update-humble-cli.sh v0.23.2
 # GitHub Actions (workflow_dispatch or weekly Monday cron)
 # Workflow: update-humble-cli — version input optional
 ```
-
-### herdr-mx (auto-detects latest GitHub release)
-
-```bash
-# Local — latest GitHub release
-scripts/update-herdr-mx.sh
-
-# Local — specific release tag
-scripts/update-herdr-mx.sh v0.7.1-mx.1
-
-# GitHub Actions (workflow_dispatch or weekly Monday cron)
-# Workflow: update-herdr-mx — version input optional
-```
-
-The script downloads the three prebuilt binaries (macOS ARM, Linux ARM and x86_64), **verifies each one's detached minisign signature against the fork's pinned public key before trusting it** (fails closed on a missing/invalid signature), computes their SHA256s, and patches `Formula/herdr-mx.rb`: the top-level `url`/`sha256` (the macOS ARM build) and the regenerated `on_linux` block. Requires `minisign` in `PATH` (`brew install minisign`). Release tags carry an `-mx.N` suffix (e.g. `v0.7.1-mx.1`).
 
 ### osewa (auto-detects latest GitHub release)
 
@@ -243,7 +228,7 @@ fix: resolve shfmt and shellcheck issues in update-truenas-mcp.sh
 chore: init drod3763/tap homebrew tap
 ```
 
-Version bumps (from updater scripts or workflows) use Homebrew's own format instead, `<name> <version>` with the bare version (no `v` prefix), e.g. `rar 7.21` or `herdr-mx 0.7.3-mx.1`. This matches homebrew-core's [required format](https://docs.brew.sh/Formula-Cookbook#commit) and what `brew bump-formula-pr` generates.
+Version bumps (from updater scripts or workflows) use Homebrew's own format instead, `<name> <version>` with the bare version (no `v` prefix), e.g. `rar 7.21` or `truenas-mcp 1.0.1`. This matches homebrew-core's [required format](https://docs.brew.sh/Formula-Cookbook#commit) and what `brew bump-formula-pr` generates.
 
 ## Key conventions
 
@@ -253,4 +238,4 @@ Version bumps (from updater scripts or workflows) use Homebrew's own format inst
 - Power Protect has no upstream releases: the cask URL is pinned to a commit SHA (`raw.githubusercontent.com/x74353/Amphetamine-Power-Protect/<sha>/DMG/...`) and the version is that commit's timestamp (`YYYY.MM.DD.HHMMSS`). The DMG holds a `.pkg`; the cask uses `pkg` + `uninstall pkgutil:` (macOS Installer handles the Touch ID/sudoers auth — no hand-rolled root writes).
 - Every updater workflow is split into read-only jobs (`contents: read`, checkout with `persist-credentials: false`) that run the updater, style/audit and any install/test, and a write job that only downloads the validated file as an artifact and opens the PR (`add-paths:` scoped to that file). The write job never sets up Homebrew or runs upstream code, and it re-validates the version string before using it in the branch/title. Keep new updaters in this shape; bind `workflow_dispatch` inputs through `env:`, never `${{ inputs.* }}` in a `run:` body.
 - The write jobs open PRs with the `TAP_PR_TOKEN` secret (fine-grained PAT scoped to this repo: Contents + Pull requests read/write). PRs opened with the default `GITHUB_TOKEN` have their `tests.yml` run held at `action_required` until manually approved; the PAT avoids that. Never give the PAT to a job that also downloads or runs upstream content. If the secret is missing, the workflows fall back to `GITHUB_TOKEN` (PRs still open, but the hold returns). The PAT is set to no expiration, but GitHub deletes PATs unused for a year; an invalid PAT fails the "Create pull request" step (it does not fall back), so regenerate it and re-run `gh secret set TAP_PR_TOKEN`.
-- `main` is protected by the "Protect main" ruleset with no bypass actors: every change lands through a PR, and the three `test-bot` checks (`ubuntu-24.04`, `ubuntu-24.04-arm`, `macos-26`) must pass. Merge PRs with a squash merge. No bottles are published, and the `publish.yml` (`brew pr-pull`) label flow can't push to `main`, so don't use it.
+- `main` is protected by the "Protect main" ruleset with no bypass actors: every change lands through a PR, and the three `test-bot` checks (`ubuntu-24.04`, `ubuntu-24.04-arm`, `macos-26`) must pass. Merge PRs with a squash merge. No bottles are published, and there's no `brew pr-pull` label flow (it can't push to `main`).
