@@ -99,7 +99,7 @@ jobs:
             bad_header="$(printf '%s\n' "$diff" | awk '/^@@/ { exit } { print }' \
               | grep -vE '^diff --git ' | grep -vE '^index [0-9a-f]+\.\.[0-9a-f]+ 100644$' \
               | grep -vE '^--- a/' | grep -vE '^\+\+\+ b/' || true)"
-            if [ -n "$bad_header" ] || ! printf '%s\n' "$diff" | grep -q '^@@'; then
+            if [ -n "$bad_header" ] || ! grep -q '^@@' <<<"$diff"; then
               echo "Cask diff is not a plain content change, refusing:" >&2
               printf '%s\n' "$diff" | awk '/^@@/ { exit } { print }' >&2
               exit 1
@@ -116,7 +116,7 @@ jobs:
             printf '%s\n' "$illegal" >&2
             exit 1
           fi
-          if [ -n "$changed" ] && ! printf '%s\n' "$changed" | grep -qxF "+  version \"$VERSION\""; then
+          if [ -n "$changed" ] && ! grep -qxF "+  version \"$VERSION\"" <<<"$changed"; then
             echo "Cask version line does not match $VERSION, refusing." >&2
             exit 1
           fi

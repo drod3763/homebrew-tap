@@ -22,7 +22,8 @@ fi
 # the unauthenticated rate limit; the build job runs without one). A helper — rather than a
 # conditionally-populated array spliced in with ${arr[@]+...} — keeps the token-optional path
 # unambiguous under `set -u` on every bash version.
-gh_api_get() {
+gh_api_get()
+{
   if [[ -n "${GITHUB_TOKEN:-}" ]]
   then
     curl -fsSL -H "Authorization: Bearer ${GITHUB_TOKEN}" "$1"
@@ -105,7 +106,8 @@ fi
 # Explicit template — portable across GNU and BSD (macOS) mktemp, matching update-herdr-mx.sh.
 work_dir="$(mktemp -d "${TMPDIR:-/tmp}/amphetamine-pp.XXXXXX")"
 mount_point=""
-cleanup() {
+cleanup()
+{
   if [[ -n "${mount_point}" && -d "${mount_point}" ]]
   then
     hdiutil detach "${mount_point}" >/dev/null 2>&1 || true
@@ -174,13 +176,13 @@ then
   # real gate — `source=Notarized Developer ID` is printed only for an accepted, notarized
   # Developer ID installer.
   assessment="$(spctl -a -t install -vv "${mount_point}/${expected_pkg}" 2>&1 || true)"
-  if ! printf '%s' "${assessment}" | grep -q "source=Notarized Developer ID"
+  if ! grep -q "source=Notarized Developer ID" <<<"${assessment}"
   then
     printf 'pkg is not accepted as Apple-notarized by spctl; refusing update\n%s\n' \
       "${assessment}" >&2
     exit 1
   fi
-  if ! printf '%s' "${assessment}" | grep -q "(${expected_team_id})"
+  if ! grep -q "(${expected_team_id})" <<<"${assessment}"
   then
     printf 'pkg not notarized under expected Developer ID %s; refusing update\n%s\n' \
       "${expected_team_id}" "${assessment}" >&2
@@ -190,7 +192,7 @@ then
   # Secondary, defense-in-depth: confirm the Developer ID Team ID also appears in the pkg's
   # signing certificate chain (documented `pkgutil --check-signature` cert output).
   signature="$(pkgutil --check-signature "${mount_point}/${expected_pkg}" 2>&1)"
-  if ! printf '%s' "${signature}" | grep -q "(${expected_team_id})"
+  if ! grep -q "(${expected_team_id})" <<<"${signature}"
   then
     printf 'pkg signing cert chain does not include Team ID %s; refusing update\n%s\n' \
       "${expected_team_id}" "${signature}" >&2

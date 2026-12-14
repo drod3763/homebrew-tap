@@ -13,7 +13,8 @@ then
   exit 1
 fi
 
-detect_latest() {
+detect_latest()
+{
   ruby -rrexml/document -ropen-uri -e '
 doc = REXML::Document.new(URI.open("https://loshadki.app/openin-helper4/releases/appcast.xml").read)
 ns = { "sparkle" => "http://www.andymatuschak.org/xml-namespaces/sparkle" }

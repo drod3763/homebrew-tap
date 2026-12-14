@@ -15,7 +15,8 @@ fi
 
 # Fetch a GitHub API URL, adding the auth header only when a token is present (a token lifts
 # the unauthenticated rate limit shared by every job on a runner's public IP).
-gh_api_get() {
+gh_api_get()
+{
   if [[ -n "${GITHUB_TOKEN:-}" ]]
   then
     curl -fsSL -H "Authorization: Bearer ${GITHUB_TOKEN}" "$1"
@@ -24,7 +25,8 @@ gh_api_get() {
   fi
 }
 
-detect_latest() {
+detect_latest()
+{
   # shellcheck disable=SC2016
   gh_api_get "https://api.github.com/repos/smbl64/humble-cli/releases/latest" |
     ruby -rjson -e 'puts JSON.parse($stdin.read).fetch("tag_name")'
