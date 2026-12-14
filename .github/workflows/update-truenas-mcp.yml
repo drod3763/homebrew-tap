@@ -30,6 +30,9 @@ jobs:
 
       - name: Update formula
         env:
+          # Read-only here (job is contents: read); only lifts the API rate limit for the
+          # latest-release lookup, which 403s unauthenticated on shared runner IPs.
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           # Never interpolate the dispatch input into the script text: a caller could
           # break out of the quotes. Bind it as an env var and expand it quoted.
           VERSION: ${{ inputs.version }}
