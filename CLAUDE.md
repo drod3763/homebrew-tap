@@ -18,6 +18,7 @@ A Homebrew third-party tap (`drod3763/tap`) hosting these packages:
 - **`Casks/pocket-sync.rb`** — Cask for Pocket Sync, a desktop app for managing an Analogue Pocket (universal DMG from `neil-morrison44/pocket-sync` GitHub Releases; signed + notarized; the app self-updates via Tauri, so the cask sets `auto_updates true`)
 - **`Casks/quiver-launcher.rb`** — Cask for Quiver Launcher 4.x stable, a launcher for community game ports/recompilations (universal DMG from `QuiverLauncher/quiver-launcher` GitHub Releases, installed on Apple Silicon only; Developer ID signed + notarized; the app replaces its own bundle from the release's signed `.app.tar.gz`, so `auto_updates true`). Installs `Quiver Launcher.app` (`com.quiverlauncher.app`). Interim: upstream's author has an official `quiver` cask pending in homebrew-cask (#308540); once it merges, deprecate this cask with `replacement_cask: "quiver"`. Before 4.x this cask shipped the 3.x Velopack `QuiverLauncher.app`; its zap also clears the 3.x paths. An existing 3.x install doesn't move to 4.x on a plain `brew upgrade` (brew skips `auto_updates` casks, and 3.x's updater can't jump to 4.x): run `brew upgrade --cask --greedy drod3763/tap/quiver-launcher` or reinstall. If `quiver-launcher@beta` is installed too (the two used to coexist), first `brew uninstall --cask quiver-launcher@beta` (no `--zap`), since the 4.x casks conflict; beta-only installs then just `brew install --cask drod3763/tap/quiver-launcher`. On first launch 4.x finds the 3.x library in `~/Library/Application Support/QuiverLauncher` and offers to import it
 - **`Casks/quiver-launcher@beta.rb`** — Deprecated (`replacement_cask: "quiver-launcher"`) now that 4.x is stable; no updater. Pinned to the 4.0.0-beta.7 universal DMG and kept only so existing installs see the deprecation. Installs the same `Quiver Launcher.app` as the stable cask, so the two `conflicts_with` each other. Listed in `audit_exceptions/github_prerelease_allowlist.json` (`"any"`) so the prerelease audit passes; drop that entry when the cask file is removed
+- **`Casks/hint-control.rb`** — Cask for HINT Control, a Compose Multiplatform app for T-Mobile Home Internet gateways (the `aarch64` zip from `zacharee/HINTControl` GitHub Releases, Apple Silicon only; notarized; tags have no `v` prefix; the app self-updates via Sparkle, so the cask sets `auto_updates true`)
 
 ## Updating packages
 
@@ -172,6 +173,21 @@ Checks `QuiverLauncher_<version>_universal.dmg` against its GitHub asset `digest
 
 The cask updaters (herdr-server, openin-helper, pocket-sync, quiver-launcher) run their `resolve` job on `macos-26`: `brew audit --cask` on a Linux runner fetches Homebrew's `x86_64_macos` package API, which 404s now that Intel macOS is Tier 3.
 
+### hint-control (auto-detects latest GitHub release)
+
+```bash
+# Local — latest GitHub release
+scripts/update-hint-control.sh
+
+# Local — specific release tag (upstream tags have no `v` prefix)
+scripts/update-hint-control.sh 1.17.3
+
+# GitHub Actions (workflow_dispatch or weekly Monday cron)
+# Workflow: update-hint-control — version input optional
+```
+
+Upstream ships separate per-arch zips and no `.sha256` sidecar; the cask pins only `hintcontrol-<version>-mac-aarch64.zip` (Apple Silicon only). The script reads that asset's GitHub `digest` and refuses to pin unless it matches the downloaded zip (fails closed if the asset or digest is missing) and the zip has `HINT Control.app` at its root, then patches `version` and `sha256` in `Casks/hint-control.rb`. It never moves the cask to an older version by default: if "latest" resolves older than the cask (e.g. upstream withdrew a release), it leaves the cask unchanged, so no PR opens. An explicitly requested older tag fails unless `HINT_CONTROL_ALLOW_DOWNGRADE=1` is set (the workflow's `allow_downgrade` input). Re-running the pinned version must reproduce the pinned checksums. If upstream replaced a zip under the same tag, the script fails rather than re-pinning it, and accepting the new zip takes a manual cask edit. Just before publishing, the workflow repeats the downgrade and same-version checks against the current `main` (a re-run reuses its original checkout). It applies the same rule to an open update PR: if `update-hint-control-<version>` already proposes different checksums, the PR job fails instead of resetting that branch; if the checksums match and that branch has an open PR to `main`, it leaves the branch (and any manual fixes on it) untouched; a matching branch with no open PR (closed PR, or a failed PR creation) fails with recovery steps instead of silently skipping. Runs only from `main`, one at a time.
+
 ## Validating changes
 
 ```bash
@@ -186,6 +202,7 @@ brew style --cask drod3763/tap/amphetamine-power-protect
 brew style --cask drod3763/tap/pocket-sync
 brew style --cask drod3763/tap/quiver-launcher
 brew style --cask drod3763/tap/quiver-launcher@beta
+brew style --cask drod3763/tap/hint-control
 
 # Audit
 brew audit --strict drod3763/tap/rar
@@ -198,6 +215,7 @@ brew audit --cask --strict drod3763/tap/amphetamine-power-protect
 brew audit --cask --strict drod3763/tap/pocket-sync
 brew audit --cask --strict drod3763/tap/quiver-launcher
 brew audit --cask --strict drod3763/tap/quiver-launcher@beta
+brew audit --cask --strict drod3763/tap/hint-control
 ```
 
 CI (`tests.yml`) runs `brew test-bot` across Ubuntu (x86_64 and ARM) and macOS ARM on every push/PR. Intel macOS isn't supported: Homebrew moved it to Tier 3 in September 2026 (no bottles, no CI, removal planned for September 2027), so the tap ships Apple Silicon builds only on macOS (`depends_on arch: :arm64`). Linux keeps both ARM and x86_64.
