@@ -11,11 +11,9 @@ class HerdrMx < Formula
     strategy :github_latest
   end
 
-  # No bottle block: `revision 1` shifts the expected bottle filename to a
-  # `_1`-suffixed name that was never built (the prior release only carries
-  # revision-0 bottles), so a committed bottle block 404s. Without it, installs
-  # use the checksum-verified (sha256) prebuilt binaries below. `brew pr-pull`
-  # will re-add a matching bottle block on the next release.
+  # The fork is no longer maintained and its updater is gone. Deprecated so existing
+  # installs get a warning; the formula itself is removed in a later change.
+  deprecate! date: "2026-12-14", because: :unmaintained
 
   # Apple Silicon only on macOS: Homebrew moved Intel macOS to Tier 3 in September 2026,
   # and this tap no longer ships or tests Intel Mac builds. on_linux overrides the URL.
