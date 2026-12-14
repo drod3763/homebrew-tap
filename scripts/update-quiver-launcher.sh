@@ -48,6 +48,15 @@ then
 fi
 
 version="${tag#v}"
+
+# The cask declares auto_updates, which only holds from 4.3.0: earlier Mac builds point at
+# the release page instead of replacing their own bundle (update.rs Kind::Elsewhere).
+if ! MIN="4.3.0" ruby -e 'exit(Gem::Version.new(ARGV[0]) >= Gem::Version.new(ENV.fetch("MIN")) ? 0 : 1)' "${version}"
+then
+  printf 'Refusing %s: versions before 4.3.0 cannot update themselves on macOS, but the cask declares auto_updates\n' "${tag}" >&2
+  exit 1
+fi
+
 base="https://github.com/${repo}/releases/download/${tag}"
 asset="QuiverLauncher_${version}_universal.dmg"
 
