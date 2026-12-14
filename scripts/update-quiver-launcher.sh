@@ -3,14 +3,14 @@ set -euo pipefail
 
 repo_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cask_path="${repo_root}/Casks/quiver-launcher.rb"
-repo="tgeorgiadis/quiver-launcher"
+repo="QuiverLauncher/quiver-launcher"
 
 if [[ $# -gt 1 ]]
 then
   printf 'Usage: %s [tag]\n' "$0" >&2
   printf 'Examples:\n' >&2
   printf '  %s           # use latest stable GitHub release\n' "$0" >&2
-  printf '  %s v3.5.1    # pin specific release tag\n' "$0" >&2
+  printf '  %s v4.3.0    # pin specific release tag\n' "$0" >&2
   exit 1
 fi
 
@@ -26,25 +26,30 @@ gh_api_get()
   fi
 }
 
+# releases/latest skips drafts and prereleases, so this only ever tracks stable 4.x+.
+detect_latest()
+{
+  gh_api_get "https://api.github.com/repos/${repo}/releases/latest" |
+    ruby -rjson -e 'puts JSON.parse(STDIN.read).fetch("tag_name")'
+}
+
 if [[ $# -eq 1 ]]
 then
   tag="$1"
 else
   printf 'Detecting latest stable release...\n'
-  tag="$(
-    gh_api_get "https://api.github.com/repos/${repo}/releases/latest" |
-      ruby -rjson -e 'puts JSON.parse(STDIN.read).fetch("tag_name")'
-  )"
+  tag="$(detect_latest)"
 fi
 
 if [[ ! "${tag}" =~ ^v[0-9]+(\.[0-9]+)+$ ]]
 then
-  printf 'Tag must look like v3.5.1 (stable only; prereleases go to quiver-launcher@beta)\n' >&2
+  printf 'Tag must look like v4.3.0 (stable only)\n' >&2
   exit 1
 fi
 
 version="${tag#v}"
 base="https://github.com/${repo}/releases/download/${tag}"
+asset="QuiverLauncher_${version}_universal.dmg"
 
 if command -v shasum >/dev/null 2>&1
 then
@@ -60,64 +65,50 @@ fi
 workdir="$(mktemp -d "${TMPDIR:-/tmp}/quiver-launcher.XXXXXX")"
 trap 'rm -rf "${workdir}"' EXIT
 
-release_json="${workdir}/release.json"
-gh_api_get "https://api.github.com/repos/${repo}/releases/tags/${tag}" >"${release_json}"
-
 # Upstream ships no .sha256 sidecar, but GitHub records a digest for every release asset;
 # require it to agree with the download before pinning, so a partial download or a swapped
-# asset cannot land as a "valid" checksum. Fails closed if an asset or digest is missing,
-# which is also what happens if a stable release drops the per-arch Portable.zip layout
-# (the 4.x line ships a universal DMG): the cask then needs a manual migration.
-# This runs inside $(...), where bash turns errexit off, so every step fails explicitly.
-verified_sha()
-{
-  local asset="$1" published sha
-  printf 'Looking up GitHub digest for %s...\n' "${asset}" >&2
-  published="$(
+# asset cannot land as a "valid" checksum. Fails closed if the asset or digest is missing,
+# including if a release drops the universal DMG layout.
+printf 'Looking up GitHub digest for %s...\n' "${asset}"
+published="$(
+  gh_api_get "https://api.github.com/repos/${repo}/releases/tags/${tag}" |
     ASSET="${asset}" ruby -rjson -e '
-      asset = JSON.parse(File.read(ARGV[0])).fetch("assets").find { |a| a["name"] == ENV.fetch("ASSET") }
+      release = JSON.parse(STDIN.read)
+      abort "#{release["tag_name"]} is a prerelease; this cask tracks stable releases only" if release["prerelease"]
+      asset = release.fetch("assets").find { |a| a["name"] == ENV.fetch("ASSET") }
       abort "Release has no asset #{ENV.fetch("ASSET")} (did the release layout change?)" unless asset
       digest = asset["digest"].to_s
       abort "Asset has no sha256 digest" unless digest.start_with?("sha256:")
       puts digest.delete_prefix("sha256:")
-    ' "${release_json}"
-  )" || exit 1
-  printf 'Downloading + hashing %s...\n' "${asset}" >&2
-  curl -fsSL -o "${workdir}/${asset}" "${base}/${asset}" || exit 1
-  sha="$(sha256_of "${workdir}/${asset}")"
-  if [[ ! "${sha}" =~ ^[0-9a-f]{64}$ ]]
-  then
-    printf 'Could not hash %s\n' "${asset}" >&2
-    exit 1
-  fi
-  if [[ "${sha}" != "${published}" ]]
-  then
-    printf 'Checksum mismatch for %s: computed %s, release says %s\n' "${asset}" "${sha}" "${published}" >&2
-    exit 1
-  fi
-  printf '%s\n' "${sha}"
-}
+    '
+)"
 
-# Apple Silicon only: Homebrew moved Intel macOS to Tier 3 in September 2026.
-sha_arm="$(verified_sha "QuiverLauncher-osx-arm64-Portable.zip")"
+printf 'Downloading + hashing %s...\n' "${asset}"
+curl -fsSL -o "${workdir}/${asset}" "${base}/${asset}"
+sha="$(sha256_of "${workdir}/${asset}")"
+if [[ "${sha}" != "${published}" ]]
+then
+  printf 'Checksum mismatch: computed %s, release says %s\n' "${sha}" "${published}" >&2
+  exit 1
+fi
 
-CASK_PATH="${cask_path}" VERSION="${version}" SHA_ARM="${sha_arm}" ruby -e '
+CASK_PATH="${cask_path}" VERSION="${version}" SHA="${sha}" ruby -e '
 path = ENV.fetch("CASK_PATH")
 version = ENV.fetch("VERSION")
-sha_arm = ENV.fetch("SHA_ARM")
-raise "Refusing to write a non-sha256 arm checksum" unless sha_arm.match?(/\A[0-9a-f]{64}\z/)
+sha = ENV.fetch("SHA")
+raise "Refusing to write a non-sha256 checksum" unless sha.match?(/\A[0-9a-f]{64}\z/)
 
 content = File.read(path)
 raise "Failed to update #{path}: version line not found" unless content =~ /^  version "[^"]+"$/
 raise "Failed to update #{path}: sha256 line not found" unless content =~ /^  sha256 "[0-9a-f]{64}"$/
 
 updated = content.sub(/^  version "[^"]+"$/, %(  version "#{version}"))
-updated = updated.sub(/^  sha256 "[0-9a-f]{64}"$/, %(  sha256 "#{sha_arm}"))
+updated = updated.sub(/^  sha256 "[0-9a-f]{64}"$/, %(  sha256 "#{sha}"))
 
 raise "Failed to update #{path}: version" unless updated.include?(%(version "#{version}"))
-raise "Failed to update #{path}: sha256" unless updated.include?(%(sha256 "#{sha_arm}"))
+raise "Failed to update #{path}: sha256" unless updated.include?(%(sha256 "#{sha}"))
 
 File.write(path, updated)
 '
 
-printf 'Updated %s to %s (arm64 %s)\n' "${cask_path}" "${version}" "${sha_arm}"
+printf 'Updated %s to %s (%s)\n' "${cask_path}" "${version}" "${sha}"

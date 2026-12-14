@@ -16,8 +16,8 @@ A Homebrew third-party tap (`drod3763/tap`) hosting these packages:
 - **`Casks/herdr-server.rb`** — Cask for Herdr Server.app (a bundled, resident parent for `herdr server` so macOS can grant it Local Network/TCC consent, herdrdev/herdr#808; zip from `drod3763/herdr-server-app` GitHub Releases; the Local Network grant is bound to each build's ad-hoc signature, so an upgrade replaces the granted bundle and the launcher must be re-granted after it restarts)
 - **`Casks/amphetamine-power-protect.rb`** — Cask for Power Protect for Amphetamine (runs a `.pkg` from a DMG in the x74353 GitHub repo that fixes Closed-Display Mode power transitions; upstream has no releases, so the DMG URL is pinned to a commit SHA and the version is derived from that commit's timestamp)
 - **`Casks/pocket-sync.rb`** — Cask for Pocket Sync, a desktop app for managing an Analogue Pocket (universal DMG from `neil-morrison44/pocket-sync` GitHub Releases; signed + notarized; the app self-updates via Tauri, so the cask sets `auto_updates true`)
-- **`Casks/quiver-launcher.rb`** — Cask for Quiver Launcher 3.x stable, a launcher for community game ports/recompilations (the arm64 `Portable.zip` from `tgeorgiadis/quiver-launcher` GitHub Releases, Apple Silicon only; ad-hoc signed, so a `preflight_steps` strips quarantine; self-updates via Velopack, so `auto_updates true`). The 3.x build is "portable" and would keep its library loose in `/Applications`; a `postflight_steps` seeds `~/Library/Application Support/QuiverLauncher/settings.json` so it uses that folder instead
-- **`Casks/quiver-launcher@beta.rb`** — Cask for the Quiver Launcher 4.x line, which ships only as GitHub prereleases (universal DMG; unsigned, quarantine stripped; no `auto_updates`, since the 4.x macOS build only links to the release page, so updates ship through this tap). Listed in `audit_exceptions/github_prerelease_allowlist.json` (`"any"`) so the prerelease audit passes. Installs as `Quiver Launcher.app` with its own bundle id, so it can sit beside the stable cask
+- **`Casks/quiver-launcher.rb`** — Cask for Quiver Launcher 4.x stable, a launcher for community game ports/recompilations (universal DMG from `QuiverLauncher/quiver-launcher` GitHub Releases, installed on Apple Silicon only; Developer ID signed + notarized; the app replaces its own bundle from the release's signed `.app.tar.gz`, so `auto_updates true`). Installs `Quiver Launcher.app` (`com.quiverlauncher.app`). Interim: upstream's author has an official `quiver` cask pending in homebrew-cask (#308540); once it merges, deprecate this cask with `replacement_cask: "quiver"`. Before 4.x this cask shipped the 3.x Velopack `QuiverLauncher.app`; its zap also clears the 3.x paths
+- **`Casks/quiver-launcher@beta.rb`** — Deprecated (`replacement_cask: "quiver-launcher"`) now that 4.x is stable; no updater. Pinned to the 4.0.0-beta.7 universal DMG and kept only so existing installs see the deprecation. Installs the same `Quiver Launcher.app` as the stable cask, so the two `conflicts_with` each other. Listed in `audit_exceptions/github_prerelease_allowlist.json` (`"any"`) so the prerelease audit passes; drop that entry when the cask file is removed
 
 ## Updating packages
 
@@ -162,28 +162,15 @@ Upstream publishes no `.sha256` sidecar, so the script reads the asset's `digest
 scripts/update-quiver-launcher.sh
 
 # Local — specific release tag
-scripts/update-quiver-launcher.sh v3.5.1
+scripts/update-quiver-launcher.sh v4.3.0
 
 # GitHub Actions (workflow_dispatch or weekly Monday cron)
 # Workflow: update-quiver-launcher — version input optional
 ```
 
-Checks `QuiverLauncher-osx-arm64-Portable.zip` against its GitHub asset `digest` (fails closed if it's missing or mismatched), then patches `version` and `sha256` in `Casks/quiver-launcher.rb`. Rejects prerelease tags. Once 4.x goes stable with the universal-DMG layout, this updater fails closed and the cask needs a manual migration.
+Checks `QuiverLauncher_<version>_universal.dmg` against its GitHub asset `digest` (fails closed if it's missing or mismatched), then patches `version` and `sha256` in `Casks/quiver-launcher.rb`. Rejects prerelease tags, and refuses a release the API marks as a prerelease.
 
-### quiver-launcher@beta (auto-detects newest release, prereleases included)
-
-```bash
-# Local — newest non-draft release
-scripts/update-quiver-launcher-beta.sh
-
-# Local — specific release tag
-scripts/update-quiver-launcher-beta.sh v4.0.0-beta.7
-
-# GitHub Actions (workflow_dispatch or weekly Monday cron)
-# Workflow: update-quiver-launcher-beta — version input optional
-```
-
-Takes the newest non-draft entry from the releases list (`releases/latest` skips prereleases), checks `QuiverLauncher_<version>_universal.dmg` against its GitHub asset `digest`, and patches `Casks/quiver-launcher@beta.rb`.
+The cask updaters (herdr-server, openin-helper, pocket-sync, quiver-launcher) run their `resolve` job on `macos-26`: `brew audit --cask` on a Linux runner fetches Homebrew's `x86_64_macos` package API, which 404s now that Intel macOS is Tier 3.
 
 ## Validating changes
 
