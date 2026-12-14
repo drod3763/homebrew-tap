@@ -191,7 +191,7 @@ brew audit --cask --strict drod3763/tap/quiver-launcher
 brew audit --cask --strict drod3763/tap/quiver-launcher@beta
 ```
 
-CI (`tests.yml`) runs `brew test-bot` across Ubuntu, macOS Intel, and macOS ARM on every push/PR.
+CI (`tests.yml`) runs `brew test-bot` across Ubuntu (x86_64 and ARM) and macOS ARM on every push/PR. Intel macOS is not tested: Homebrew moved it to Tier 3 in September 2026 (no bottles, no CI), so the leg built tools like shellcheck from source and failed. Formulae still ship Intel downloads; they just aren't CI-installed.
 
 ## Commit conventions
 
@@ -226,4 +226,4 @@ Version bumps (from updater scripts or workflows) use Homebrew's own format inst
 - Power Protect has no upstream releases: the cask URL is pinned to a commit SHA (`raw.githubusercontent.com/x74353/Amphetamine-Power-Protect/<sha>/DMG/...`) and the version is that commit's timestamp (`YYYY.MM.DD.HHMMSS`). The DMG holds a `.pkg`; the cask uses `pkg` + `uninstall pkgutil:` (macOS Installer handles the Touch ID/sudoers auth — no hand-rolled root writes).
 - Every updater workflow is split into read-only jobs (`contents: read`, checkout with `persist-credentials: false`) that run the updater, style/audit and any install/test, and a write job that only downloads the validated file as an artifact and opens the PR (`add-paths:` scoped to that file). The write job never sets up Homebrew or runs upstream code, and it re-validates the version string before using it in the branch/title. Keep new updaters in this shape; bind `workflow_dispatch` inputs through `env:`, never `${{ inputs.* }}` in a `run:` body.
 - The write jobs open PRs with the `TAP_PR_TOKEN` secret (fine-grained PAT scoped to this repo: Contents + Pull requests read/write). PRs opened with the default `GITHUB_TOKEN` have their `tests.yml` run held at `action_required` until manually approved; the PAT avoids that. Never give the PAT to a job that also downloads or runs upstream content. If the secret is missing, the workflows fall back to `GITHUB_TOKEN` (PRs still open, but the hold returns). The PAT is set to no expiration, but GitHub deletes PATs unused for a year; an invalid PAT fails the "Create pull request" step (it does not fall back), so regenerate it and re-run `gh secret set TAP_PR_TOKEN`.
-- `main` is protected by the "Protect main" ruleset with no bypass actors: every change lands through a PR, and the four `test-bot` checks must pass. Merge PRs with a squash merge. No bottles are published, and the `publish.yml` (`brew pr-pull`) label flow can't push to `main`, so don't use it.
+- `main` is protected by the "Protect main" ruleset with no bypass actors: every change lands through a PR, and the three `test-bot` checks (`ubuntu-24.04`, `ubuntu-24.04-arm`, `macos-26`) must pass. Merge PRs with a squash merge. No bottles are published, and the `publish.yml` (`brew pr-pull`) label flow can't push to `main`, so don't use it.

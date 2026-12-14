@@ -71,8 +71,9 @@ jobs:
   # the default GITHUB_TOKEN do not trigger the pull_request test-bot workflow, so this
   # matrix is the actual gate. Each leg downloads the exact same artifact, so `brew
   # install` verifies each platform's pinned SHA against the live asset — a swapped or
-  # broken asset fails its leg and blocks the PR. Covers all four shipped assets:
-  # Linux x86_64/aarch64 and macOS x86_64/aarch64.
+  # broken asset fails its leg and blocks the PR. Covers Linux x86_64/aarch64 and macOS
+  # aarch64. Intel macOS isn't tested: Homebrew moved it to Tier 3 (no bottles, no CI) in
+  # September 2026, so its asset is pinned by the updater's checks but never installed here.
   validate:
     needs: resolve
     permissions:
@@ -80,7 +81,7 @@ jobs:
     strategy:
       fail-fast: true
       matrix:
-        os: [ubuntu-24.04, ubuntu-24.04-arm, macos-15-intel, macos-26]
+        os: [ubuntu-24.04, ubuntu-24.04-arm, macos-26]
     runs-on: ${{ matrix.os }}
     steps:
       - name: Checkout
@@ -149,4 +150,4 @@ jobs:
 
             - updates release asset URLs
             - refreshes the four per-platform SHA256 values
-            - validated by install + test on Linux x86_64/aarch64 and macOS x86_64/aarch64
+            - validated by install + test on Linux x86_64/aarch64 and macOS aarch64
