@@ -88,6 +88,9 @@ class Osewa < Formula
   service do
     run [opt_bin/"osewa", "server"]
     keep_alive true
+    # Matches upstream's own launchd agent: launchd's default tier throttles the server
+    # and the shells it starts below ones started over sshd.
+    process_type :interactive
     environment_variables OSEWA_AUTO_UPDATE: "off"
     log_path var/"log/osewa.log"
     error_log_path var/"log/osewa.log"
