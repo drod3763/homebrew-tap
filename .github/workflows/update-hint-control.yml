@@ -159,9 +159,12 @@ jobs:
         # that PR's branch to the new checksums. Hold it to the same rule as a merged pin:
         # changed bytes under an existing version need a deliberate manual edit. When the
         # pins match, leave the branch alone: resetting it would erase any manual fixes
-        # pushed to that PR.
+        # pushed to that PR. A branch isn't proof of an open PR, though (a closed PR can
+        # keep its branch, and a push can succeed while opening the PR fails), so a matching
+        # branch with no open PR to main fails with recovery steps instead of skipping.
         env:
           VERSION: ${{ needs.resolve.outputs.version }}
+          GH_TOKEN: ${{ github.token }}
         run: |
           branch="update-hint-control-${VERSION}"
           rc=0
@@ -182,7 +185,12 @@ jobs:
             printf 'open PR:\n%s\nthis run:\n%s\n' "$pinned" "$fresh" >&2
             exit 1
           fi
-          echo "${branch} already pins these checksums; leaving it untouched."
+          open="$(gh pr list --repo "$GITHUB_REPOSITORY" --head "$branch" --base main --state open --json number --jq 'length')"
+          if [ "$open" != "1" ]; then
+            echo "::error::${branch} already pins these checksums but has ${open:-no} open PR(s) to main (a closed PR kept its branch, or opening the PR failed). Reopen that PR, or delete the branch and rerun this workflow."
+            exit 1
+          fi
+          echo "${branch} already pins these checksums and has an open PR; leaving it untouched."
           echo "exists=true" >> "$GITHUB_OUTPUT"
 
       - name: Create pull request
