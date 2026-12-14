@@ -9,7 +9,6 @@ A Homebrew third-party tap (`drod3763/tap`) hosting these packages:
 - **`Formula/rar.rb`** — Formula for the RAR CLI (downloads the prebuilt Apple Silicon binary from rarlab.com; macOS on ARM only)
 - **`Formula/truenas-mcp.rb`** — Formula for TrueNAS MCP server (builds from source via `go build`; requires Go)
 - **`Formula/humble-cli.rb`** — Formula for humble-cli, a CLI for downloading Humble Bundle purchases (builds from source via `go build`; requires Go; injects the version via `-X main.version` and installs bash/zsh/fish completions)
-- **`Formula/herdr-mx.rb`** — Deprecated until `disable! date: "2027-12-14", because: :unmaintained` blocks installs: the herdr-mx fork is no longer maintained, so it has no updater and stays pinned to `v0.7.3-mx.1` (prebuilt binaries from GitHub Releases; Apple Silicon on macOS, ARM + x86_64 on Linux). Kept only so existing installs see the deprecation; remove the formula in a later change
 - **`Formula/git-delta-fork.rb`** — Formula for the drod3763 delta fork (HEAD-only; builds from source via `cargo`)
 - **`Formula/osewa.rb`** — Formula for osewa, persistent remote terminals over QUIC/TLS WebSocket (prebuilt gzipped binaries from `rjyo/osewa` GitHub Releases; Apple Silicon on macOS, ARM + x86_64 on Linux). Bundles the three shipped platform builds in `libexec/dist` (exported as `OSEWA_DIST`; `audit_exceptions/mismatched_binary_allowlist.json` allows the non-native ones there, which test-bot's installed-formula audit otherwise rejects) so `osewa login` can install on a host of any OS/arch. Self-update is disabled by design (`OSEWA_AUTO_UPDATE=off` in the `bin/osewa` wrapper and service env), so updates ship through this tap. Has a `service do` block, so the server runs via `brew services` rather than osewa's own `osewa service install`
 - **`Casks/openin-helper.rb`** — Cask for OpenIn Helper macOS app (downloaded from loshadki.app appcast)
@@ -180,7 +179,6 @@ Upstream ships separate per-arch zips and no `.sha256` sidecar; the cask pins on
 brew style --formula drod3763/tap/rar
 brew style --formula drod3763/tap/truenas-mcp
 brew style --formula drod3763/tap/humble-cli
-brew style --formula drod3763/tap/herdr-mx
 brew style --formula drod3763/tap/osewa
 brew style --cask drod3763/tap/openin-helper
 brew style --cask drod3763/tap/amphetamine-power-protect
@@ -193,7 +191,6 @@ brew style --cask drod3763/tap/hint-control
 brew audit --strict drod3763/tap/rar
 brew audit --strict drod3763/tap/truenas-mcp
 brew audit --strict drod3763/tap/humble-cli
-brew audit --strict drod3763/tap/herdr-mx
 brew audit --strict drod3763/tap/osewa
 brew audit --cask --strict drod3763/tap/openin-helper
 brew audit --cask --strict drod3763/tap/amphetamine-power-protect
