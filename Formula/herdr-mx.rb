@@ -11,9 +11,10 @@ class HerdrMx < Formula
     strategy :github_latest
   end
 
-  # The fork is no longer maintained and its updater is gone. Deprecated so existing
-  # installs get a warning; the formula itself is removed in a later change.
-  deprecate! date: "2026-12-14", because: :unmaintained
+  # The fork is no longer maintained and its updater is gone. A future-dated disable!
+  # warns as a deprecation until that date, then blocks installs (deprecate! alone only
+  # displays an estimated cutoff). The formula itself is removed in a later change.
+  disable! date: "2027-12-14", because: :unmaintained
 
   # Apple Silicon only on macOS: Homebrew moved Intel macOS to Tier 3 in September 2026,
   # and this tap no longer ships or tests Intel Mac builds. on_linux overrides the URL.
