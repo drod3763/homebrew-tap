@@ -20,8 +20,13 @@ cask "quiver-launcher@beta" do
     end
   end
 
-  # Retired: 4.x is stable now, and the stable cask tracks it and updates itself.
-  deprecate! date: "2026-12-14", because: "is replaced by the 4.x stable cask", replacement_cask: "quiver-launcher"
+  # Retired: 4.x is stable now, and the stable cask tracks it and updates itself. The two
+  # casks conflict (same app), so the reason spells out the uninstall step the switch needs;
+  # without --zap, so the app's data in com.quiverlauncher.app carries over.
+  deprecate! date:             "2026-12-14",
+             because:          "is replaced by quiver-launcher " \
+                               "(run `brew uninstall --cask quiver-launcher@beta` first, without --zap)",
+             replacement_cask: "quiver-launcher"
 
   # No auto_updates: on macOS the 4.0 betas only pointed at the release page
   # (update.rs Kind::Elsewhere), so updates shipped through `brew upgrade`.
