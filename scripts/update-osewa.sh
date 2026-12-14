@@ -15,7 +15,8 @@ fi
 
 # Fetch a GitHub API URL, adding the auth header only when a token is present (a token lifts
 # the unauthenticated rate limit shared by every job on a runner's public IP).
-gh_api_get() {
+gh_api_get()
+{
   if [[ -n "${GITHUB_TOKEN:-}" ]]
   then
     curl -fsSL -H "Authorization: Bearer ${GITHUB_TOKEN}" "$1"
@@ -24,7 +25,8 @@ gh_api_get() {
   fi
 }
 
-detect_latest() {
+detect_latest()
+{
   gh_api_get "https://api.github.com/repos/rjyo/osewa/releases/latest" |
     ruby -rjson -e 'puts JSON.parse(STDIN.read).fetch("tag_name")'
 }
@@ -44,7 +46,8 @@ then
 fi
 
 base="https://github.com/rjyo/osewa/releases/download/${tag}"
-platforms=(darwin-amd64 darwin-arm64 linux-amd64 linux-arm64)
+# No Intel Mac build: Homebrew moved Intel macOS to Tier 3 in September 2026.
+platforms=(darwin-arm64 linux-amd64 linux-arm64)
 
 if command -v shasum >/dev/null 2>&1
 then
@@ -68,7 +71,8 @@ curl -fsSL -o "${workdir}/SHA256SUMS" "${base}/SHA256SUMS"
 # Every asset must agree three ways before it is pinned: the bytes downloaded here, the
 # release's own SHA256SUMS (what upstream's install.sh checks), and the digest GitHub
 # recorded at upload. A missing asset, digest or SHA256SUMS line fails closed.
-expected_sha() {
+expected_sha()
+{
   local asset="$1"
   RELEASE_JSON="${workdir}/release.json" SUMS="${workdir}/SHA256SUMS" ASSET="${asset}" ruby -rjson -e '
     asset = ENV.fetch("ASSET")
@@ -100,15 +104,13 @@ do
   shas+=("${actual}")
 done
 
-# Each asset appears twice in the formula: once as the native download in on_macos/on_linux
-# and once as a resource bundled into libexec/dist. Rewrite both url/sha256 pairs per asset.
+# Each asset appears twice in the formula: once as the native download (the top-level url for
+# macOS arm64, on_linux for Linux) and once as a resource bundled into libexec/dist. Rewrite both url/sha256 pairs per asset.
 FORMULA_PATH="${formula_path}" TAG="${tag}" \
-  DARWIN_AMD64_SHA="${shas[0]}" DARWIN_ARM64_SHA="${shas[1]}" \
-  LINUX_AMD64_SHA="${shas[2]}" LINUX_ARM64_SHA="${shas[3]}" ruby -e '
+  DARWIN_ARM64_SHA="${shas[0]}" LINUX_AMD64_SHA="${shas[1]}" LINUX_ARM64_SHA="${shas[2]}" ruby -e '
 path = ENV.fetch("FORMULA_PATH")
 tag = ENV.fetch("TAG")
 shas = {
-  "darwin-amd64" => ENV.fetch("DARWIN_AMD64_SHA"),
   "darwin-arm64" => ENV.fetch("DARWIN_ARM64_SHA"),
   "linux-amd64"  => ENV.fetch("LINUX_AMD64_SHA"),
   "linux-arm64"  => ENV.fetch("LINUX_ARM64_SHA"),

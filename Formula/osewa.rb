@@ -1,6 +1,8 @@
 class Osewa < Formula
   desc "Persistent remote terminals over QUIC and TLS WebSocket"
   homepage "https://osewa.dev"
+  url "https://github.com/rjyo/osewa/releases/download/v0.1.9/osewa-darwin-arm64.gz"
+  sha256 "1a99f0df139ee9003384c2db44b72938acba02d25f82908dc19155efaf273340"
   license "Apache-2.0"
 
   livecheck do
@@ -8,14 +10,10 @@ class Osewa < Formula
     strategy :github_latest
   end
 
+  # Apple Silicon only on macOS: Homebrew moved Intel macOS to Tier 3 in September 2026,
+  # and this tap no longer ships or tests Intel Mac builds. on_linux overrides the URL.
   on_macos do
-    if Hardware::CPU.arm?
-      url "https://github.com/rjyo/osewa/releases/download/v0.1.9/osewa-darwin-arm64.gz"
-      sha256 "1a99f0df139ee9003384c2db44b72938acba02d25f82908dc19155efaf273340"
-    else
-      url "https://github.com/rjyo/osewa/releases/download/v0.1.9/osewa-darwin-amd64.gz"
-      sha256 "6b9feb027f336b37603498d707e83be55cffbf21e2caebadcedfe734fae9f653"
-    end
+    depends_on arch: :arm64
   end
 
   on_linux do
@@ -28,13 +26,9 @@ class Osewa < Formula
     end
   end
 
-  # Every platform's build, so `osewa login` can install osewa on a host whose
-  # OS/arch differs from this one (it looks for them in $OSEWA_DIST).
-  resource "osewa-darwin-amd64" do
-    url "https://github.com/rjyo/osewa/releases/download/v0.1.9/osewa-darwin-amd64.gz"
-    sha256 "6b9feb027f336b37603498d707e83be55cffbf21e2caebadcedfe734fae9f653"
-  end
-
+  # Every shipped platform's build, so `osewa login` can install osewa on a host whose
+  # OS/arch differs from this one (it looks for them in $OSEWA_DIST). No Intel Mac build:
+  # for such a host, a released osewa downloads the matching build itself at login.
   resource "osewa-darwin-arm64" do
     url "https://github.com/rjyo/osewa/releases/download/v0.1.9/osewa-darwin-arm64.gz"
     sha256 "1a99f0df139ee9003384c2db44b72938acba02d25f82908dc19155efaf273340"
@@ -101,7 +95,7 @@ class Osewa < Formula
 
   test do
     assert_match "osewa #{version}", shell_output("#{bin}/osewa --version")
-    %w[darwin-amd64 darwin-arm64 linux-amd64 linux-arm64].each do |platform|
+    %w[darwin-arm64 linux-amd64 linux-arm64].each do |platform|
       assert_predicate libexec/"dist/osewa-#{platform}", :executable?
     end
   end
