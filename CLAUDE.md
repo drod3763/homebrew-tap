@@ -11,6 +11,7 @@ A Homebrew third-party tap (`drod3763/tap`) hosting these packages:
 - **`Formula/humble-cli.rb`** — Formula for humble-cli, a CLI for downloading Humble Bundle purchases (builds from source via `go build`; requires Go; injects the version via `-X main.version` and installs bash/zsh/fish completions)
 - **`Formula/herdr-mx.rb`** — Formula for the herdr-mx fork (downloads prebuilt, minisign-signed binaries from GitHub Releases; Apple Silicon on macOS, ARM + x86_64 on Linux; self-update disabled by design, so updates ship through this tap)
 - **`Formula/git-delta-fork.rb`** — Formula for the drod3763 delta fork (HEAD-only; builds from source via `cargo`)
+- **`Formula/osewa.rb`** — Formula for osewa, persistent remote terminals over QUIC/TLS WebSocket (prebuilt gzipped binaries from `rjyo/osewa` GitHub Releases; dual-OS macOS + Linux, dual-arch ARM + Intel). Bundles all four platform builds in `libexec/dist` (exported as `OSEWA_DIST`) so `osewa login` can install on a host of any OS/arch. Self-update is disabled by design (`OSEWA_AUTO_UPDATE=off` in the `bin/osewa` wrapper and service env), so updates ship through this tap. Has a `service do` block, so the server runs via `brew services` rather than osewa's own `osewa service install`
 - **`Casks/openin-helper.rb`** — Cask for OpenIn Helper macOS app (downloaded from loshadki.app appcast)
 - **`Casks/herdr-server.rb`** — Cask for Herdr Server.app (a bundled, resident parent for `herdr server` so macOS can grant it Local Network/TCC consent, herdrdev/herdr#808; zip from `drod3763/herdr-server-app` GitHub Releases; the Local Network grant is bound to each build's ad-hoc signature, so an upgrade replaces the granted bundle and the launcher must be re-granted after it restarts)
 - **`Casks/amphetamine-power-protect.rb`** — Cask for Power Protect for Amphetamine (runs a `.pkg` from a DMG in the x74353 GitHub repo that fixes Closed-Display Mode power transitions; upstream has no releases, so the DMG URL is pinned to a commit SHA and the version is derived from that commit's timestamp)
@@ -87,6 +88,25 @@ scripts/update-herdr-mx.sh v0.7.1-mx.1
 ```
 
 The script downloads the three prebuilt binaries (macOS ARM, Linux ARM and x86_64), **verifies each one's detached minisign signature against the fork's pinned public key before trusting it** (fails closed on a missing/invalid signature), computes their SHA256s, and patches `Formula/herdr-mx.rb`: the top-level `url`/`sha256` (the macOS ARM build) and the regenerated `on_linux` block. Requires `minisign` in `PATH` (`brew install minisign`). Release tags carry an `-mx.N` suffix (e.g. `v0.7.1-mx.1`).
+
+### osewa (auto-detects latest GitHub release)
+
+```bash
+# Local — latest GitHub release
+scripts/update-osewa.sh
+
+# Local — specific release tag
+scripts/update-osewa.sh v0.1.9
+
+# GitHub Actions (workflow_dispatch or weekly Monday cron)
+# Workflow: update-osewa — version input optional
+```
+
+Downloads all four `osewa-{darwin,linux}-{amd64,arm64}.gz` assets and refuses to pin unless each one's SHA256 matches both the release's `SHA256SUMS` line and its GitHub asset `digest` (fails closed if any is missing). Each asset appears twice in `Formula/osewa.rb` — the native download in `on_macos`/`on_linux` and a bundled `resource` — and the script rewrites both URL/SHA pairs. The formula has no `version` line (audit flags it as redundant with the URL), so the workflow reads the version from the release URL.
+
+Why the formula is shaped the way it is (found in osewa's source, v0.1.9):
+- Auto-update checks (client daily, server hourly) honor `OSEWA_AUTO_UPDATE`, so the wrapper/service env turns them off. A manual `osewa update` with no host is not gated and would replace the Cellar binary — the caveats say to use `brew upgrade` instead.
+- `osewa server` creates its key on first run and holds an exclusive lock on `server.pid`, so the brew service can start before any device enrolls, and a later `osewa server --daemon` (what `osewa login` runs) reports "already running" instead of starting a second server. Clients log in to a brew-managed host with `osewa login --no-install`; without it, login uploads and runs its own `~/.local/bin/osewa`.
 
 ### herdr-server (auto-detects latest GitHub release)
 
@@ -173,6 +193,7 @@ brew style --formula drod3763/tap/rar
 brew style --formula drod3763/tap/truenas-mcp
 brew style --formula drod3763/tap/humble-cli
 brew style --formula drod3763/tap/herdr-mx
+brew style --formula drod3763/tap/osewa
 brew style --cask drod3763/tap/openin-helper
 brew style --cask drod3763/tap/amphetamine-power-protect
 brew style --cask drod3763/tap/pocket-sync
@@ -184,6 +205,7 @@ brew audit --strict drod3763/tap/rar
 brew audit --strict drod3763/tap/truenas-mcp
 brew audit --strict drod3763/tap/humble-cli
 brew audit --strict drod3763/tap/herdr-mx
+brew audit --strict drod3763/tap/osewa
 brew audit --cask --strict drod3763/tap/openin-helper
 brew audit --cask --strict drod3763/tap/amphetamine-power-protect
 brew audit --cask --strict drod3763/tap/pocket-sync
