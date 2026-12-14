@@ -6,16 +6,16 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 A Homebrew third-party tap (`drod3763/tap`) hosting these packages:
 
-- **`Formula/rar.rb`** — Formula for the RAR CLI (downloads prebuilt binaries from rarlab.com; dual-arch: ARM + Intel)
+- **`Formula/rar.rb`** — Formula for the RAR CLI (downloads the prebuilt Apple Silicon binary from rarlab.com; macOS on ARM only)
 - **`Formula/truenas-mcp.rb`** — Formula for TrueNAS MCP server (builds from source via `go build`; requires Go)
 - **`Formula/humble-cli.rb`** — Formula for humble-cli, a CLI for downloading Humble Bundle purchases (builds from source via `go build`; requires Go; injects the version via `-X main.version` and installs bash/zsh/fish completions)
-- **`Formula/herdr-mx.rb`** — Formula for the herdr-mx fork (downloads prebuilt, minisign-signed binaries from GitHub Releases; dual-OS macOS + Linux, dual-arch ARM + Intel; self-update disabled by design, so updates ship through this tap)
+- **`Formula/herdr-mx.rb`** — Formula for the herdr-mx fork (downloads prebuilt, minisign-signed binaries from GitHub Releases; Apple Silicon on macOS, ARM + x86_64 on Linux; self-update disabled by design, so updates ship through this tap)
 - **`Formula/git-delta-fork.rb`** — Formula for the drod3763 delta fork (HEAD-only; builds from source via `cargo`)
 - **`Casks/openin-helper.rb`** — Cask for OpenIn Helper macOS app (downloaded from loshadki.app appcast)
 - **`Casks/herdr-server.rb`** — Cask for Herdr Server.app (a bundled, resident parent for `herdr server` so macOS can grant it Local Network/TCC consent, herdrdev/herdr#808; zip from `drod3763/herdr-server-app` GitHub Releases; the Local Network grant is bound to each build's ad-hoc signature, so an upgrade replaces the granted bundle and the launcher must be re-granted after it restarts)
 - **`Casks/amphetamine-power-protect.rb`** — Cask for Power Protect for Amphetamine (runs a `.pkg` from a DMG in the x74353 GitHub repo that fixes Closed-Display Mode power transitions; upstream has no releases, so the DMG URL is pinned to a commit SHA and the version is derived from that commit's timestamp)
 - **`Casks/pocket-sync.rb`** — Cask for Pocket Sync, a desktop app for managing an Analogue Pocket (universal DMG from `neil-morrison44/pocket-sync` GitHub Releases; signed + notarized; the app self-updates via Tauri, so the cask sets `auto_updates true`)
-- **`Casks/quiver-launcher.rb`** — Cask for Quiver Launcher 3.x stable, a launcher for community game ports/recompilations (per-arch `Portable.zip` from `tgeorgiadis/quiver-launcher` GitHub Releases; ad-hoc signed, so a `preflight_steps` strips quarantine; self-updates via Velopack, so `auto_updates true`). The 3.x build is "portable" and would keep its library loose in `/Applications`; a `postflight_steps` seeds `~/Library/Application Support/QuiverLauncher/settings.json` so it uses that folder instead
+- **`Casks/quiver-launcher.rb`** — Cask for Quiver Launcher 3.x stable, a launcher for community game ports/recompilations (the arm64 `Portable.zip` from `tgeorgiadis/quiver-launcher` GitHub Releases, Apple Silicon only; ad-hoc signed, so a `preflight_steps` strips quarantine; self-updates via Velopack, so `auto_updates true`). The 3.x build is "portable" and would keep its library loose in `/Applications`; a `postflight_steps` seeds `~/Library/Application Support/QuiverLauncher/settings.json` so it uses that folder instead
 - **`Casks/quiver-launcher@beta.rb`** — Cask for the Quiver Launcher 4.x line, which ships only as GitHub prereleases (universal DMG; unsigned, quarantine stripped; no `auto_updates`, since the 4.x macOS build only links to the release page, so updates ship through this tap). Listed in `audit_exceptions/github_prerelease_allowlist.json` (`"any"`) so the prerelease audit passes. Installs as `Quiver Launcher.app` with its own bundle id, so it can sit beside the stable cask
 
 ## Updating packages
@@ -30,7 +30,7 @@ scripts/update-rar.sh 7.21
 # Workflow: update-rar — provide version input (e.g. 7.21)
 ```
 
-The script downloads both ARM and Intel tarballs, computes their SHA256s, and patches `Formula/rar.rb` in place.
+The script downloads the Apple Silicon tarball, computes its SHA256, and patches `version`, `url` and `sha256` in `Formula/rar.rb`.
 
 ### OpenIn Helper (can auto-detect latest)
 
@@ -86,7 +86,7 @@ scripts/update-herdr-mx.sh v0.7.1-mx.1
 # Workflow: update-herdr-mx — version input optional
 ```
 
-The script downloads all four prebuilt binaries (macOS/Linux × ARM/Intel), **verifies each one's detached minisign signature against the fork's pinned public key before trusting it** (fails closed on a missing/invalid signature), computes their SHA256s, and regenerates the `on_macos`/`on_linux` blocks in `Formula/herdr-mx.rb`. Requires `minisign` in `PATH` (`brew install minisign`). Release tags carry an `-mx.N` suffix (e.g. `v0.7.1-mx.1`).
+The script downloads the three prebuilt binaries (macOS ARM, Linux ARM and x86_64), **verifies each one's detached minisign signature against the fork's pinned public key before trusting it** (fails closed on a missing/invalid signature), computes their SHA256s, and patches `Formula/herdr-mx.rb`: the top-level `url`/`sha256` (the macOS ARM build) and the regenerated `on_linux` block. Requires `minisign` in `PATH` (`brew install minisign`). Release tags carry an `-mx.N` suffix (e.g. `v0.7.1-mx.1`).
 
 ### herdr-server (auto-detects latest GitHub release)
 
@@ -148,7 +148,7 @@ scripts/update-quiver-launcher.sh v3.5.1
 # Workflow: update-quiver-launcher — version input optional
 ```
 
-Checks both `QuiverLauncher-osx-{arm64,x64}-Portable.zip` against their GitHub asset `digest`s (fails closed if either is missing or mismatched), then patches `version` and the `arm:`/`intel:` SHA256s in `Casks/quiver-launcher.rb`. Rejects prerelease tags. Once 4.x goes stable with the universal-DMG layout, this updater fails closed and the cask needs a manual migration.
+Checks `QuiverLauncher-osx-arm64-Portable.zip` against its GitHub asset `digest` (fails closed if it's missing or mismatched), then patches `version` and `sha256` in `Casks/quiver-launcher.rb`. Rejects prerelease tags. Once 4.x goes stable with the universal-DMG layout, this updater fails closed and the cask needs a manual migration.
 
 ### quiver-launcher@beta (auto-detects newest release, prereleases included)
 
@@ -191,7 +191,7 @@ brew audit --cask --strict drod3763/tap/quiver-launcher
 brew audit --cask --strict drod3763/tap/quiver-launcher@beta
 ```
 
-CI (`tests.yml`) runs `brew test-bot` across Ubuntu (x86_64 and ARM) and macOS ARM on every push/PR. Intel macOS is not tested: Homebrew moved it to Tier 3 in September 2026 (no bottles, no CI), so the leg built tools like shellcheck from source and failed. Formulae still ship Intel downloads; they just aren't CI-installed.
+CI (`tests.yml`) runs `brew test-bot` across Ubuntu (x86_64 and ARM) and macOS ARM on every push/PR. Intel macOS isn't supported: Homebrew moved it to Tier 3 in September 2026 (no bottles, no CI, removal planned for September 2027), so the tap ships Apple Silicon builds only on macOS (`depends_on arch: :arm64`). Linux keeps both ARM and x86_64.
 
 ## Commit conventions
 

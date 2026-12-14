@@ -71,9 +71,8 @@ jobs:
   # the default GITHUB_TOKEN do not trigger the pull_request test-bot workflow, so this
   # matrix is the actual gate. Each leg downloads the exact same artifact, so `brew
   # install` verifies each platform's pinned SHA against the live asset — a swapped or
-  # broken asset fails its leg and blocks the PR. Covers Linux x86_64/aarch64 and macOS
-  # aarch64. Intel macOS isn't tested: Homebrew moved it to Tier 3 (no bottles, no CI) in
-  # September 2026, so its asset is pinned by the updater's checks but never installed here.
+  # broken asset fails its leg and blocks the PR. Covers every shipped asset: Linux
+  # x86_64/aarch64 and macOS aarch64 (the formula is Apple Silicon only on macOS).
   validate:
     needs: resolve
     permissions:

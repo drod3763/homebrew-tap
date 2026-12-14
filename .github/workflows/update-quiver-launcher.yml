@@ -116,4 +116,4 @@ jobs:
             Automated update for `Casks/quiver-launcher.rb`.
 
             - updates version
-            - refreshes ARM and Intel SHA256 values
+            - refreshes the Apple Silicon SHA256 value

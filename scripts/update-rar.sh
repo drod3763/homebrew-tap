@@ -19,8 +19,8 @@ compact_version="${version//./}"
 repo_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 formula_path="${repo_root}/Formula/rar.rb"
 
+# Apple Silicon only: Homebrew moved Intel macOS to Tier 3 in September 2026.
 arm_url="https://www.win-rar.com/fileadmin/winrar-versions/rarmacos-arm-${compact_version}.tar.gz"
-intel_url="https://www.win-rar.com/fileadmin/winrar-versions/rarmacos-x64-${compact_version}.tar.gz"
 
 sha_for_url()
 {
@@ -44,36 +44,28 @@ sha_for_url()
 printf 'Calculating ARM checksum...\n'
 arm_sha="$(sha_for_url "${arm_url}")"
 
-printf 'Calculating Intel checksum...\n'
-intel_sha="$(sha_for_url "${intel_url}")"
-
-FORMULA_PATH="${formula_path}" VERSION="${version}" COMPACT_VERSION="${compact_version}" ARM_SHA="${arm_sha}" INTEL_SHA="${intel_sha}" ruby -e '
+FORMULA_PATH="${formula_path}" VERSION="${version}" ARM_URL="${arm_url}" ARM_SHA="${arm_sha}" ruby -e '
 path = ENV.fetch("FORMULA_PATH")
 version = ENV.fetch("VERSION")
-compact = ENV.fetch("COMPACT_VERSION")
+arm_url = ENV.fetch("ARM_URL")
 arm_sha = ENV.fetch("ARM_SHA")
-intel_sha = ENV.fetch("INTEL_SHA")
+raise "Refusing to write a non-sha256 checksum" unless arm_sha.match?(/\A[0-9a-f]{64}\z/)
 
 content = File.read(path)
-updated = content.gsub(/version "\d+(?:\.\d+)*"/, %(version "#{version}"))
+raise "Failed to update #{path}: version line not found" unless content =~ /^  version "[^"]+"$/
+raise "Failed to update #{path}: url line not found" unless content =~ /^  url "[^"]+"$/
+raise "Failed to update #{path}: sha256 line not found" unless content =~ /^  sha256 "[0-9a-f]{64}"$/
 
-arch_block = "  if Hardware::CPU.arm?\n" \
-             "    url \"https://www.win-rar.com/fileadmin/winrar-versions/rarmacos-arm-#{compact}.tar.gz\"\n" \
-             "    sha256 \"#{arm_sha}\"\n" \
-             "  else\n" \
-             "    url \"https://www.win-rar.com/fileadmin/winrar-versions/rarmacos-x64-#{compact}.tar.gz\"\n" \
-             "    sha256 \"#{intel_sha}\"\n" \
-             "  end\n\n"
+updated = content.sub(/^  version "[^"]+"$/, %(  version "#{version}"))
+updated = updated.sub(/^  url "[^"]+"$/, %(  url "#{arm_url}"))
+updated = updated.sub(/^  sha256 "[0-9a-f]{64}"$/, %(  sha256 "#{arm_sha}"))
 
-updated.sub!(%r{  if Hardware::CPU\.arm\?\n.*?\n  end\n\n}m, arch_block)
-
-unless updated.include?(arm_sha) && updated.include?(intel_sha)
-  raise "Failed to update #{path}"
-end
+raise "Failed to update #{path}: version" unless updated.include?(%(version "#{version}"))
+raise "Failed to update #{path}: url" unless updated.include?(%(url "#{arm_url}"))
+raise "Failed to update #{path}: sha256" unless updated.include?(%(sha256 "#{arm_sha}"))
 
 File.write(path, updated)
 '
 
 printf 'Updated %s to version %s\n' "${formula_path}" "${version}"
-printf 'ARM SHA256:   %s\n' "${arm_sha}"
-printf 'Intel SHA256: %s\n' "${intel_sha}"
+printf 'ARM SHA256: %s\n' "${arm_sha}"
