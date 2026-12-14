@@ -19,7 +19,9 @@ jobs:
   # Style/audit is the only gate; test-bot's install step (`--only-formulae`) doesn't
   # install casks either.
   resolve:
-    runs-on: ubuntu-24.04
+    # macOS: `brew audit --cask` on Linux fetches Homebrew's x86_64_macos package API,
+    # which 404s since Homebrew dropped Intel macOS (Tier 3, September 2026).
+    runs-on: macos-26
     permissions:
       contents: read
     outputs:
