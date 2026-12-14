@@ -1,0 +1,150 @@
+name: update-osewa
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Optional release tag override (example: v0.1.9). Leave empty for the latest GitHub release."
+        required: false
+        type: string
+  schedule:
+    - cron: "0 8 * * 1"  # every Monday at 08:00 UTC
+
+jobs:
+  # Resolves the release once, runs the updater once, and freezes the formula as the
+  # single artifact every later job consumes, so the same bytes are validated on every
+  # platform and committed. Read-only token and no persisted git credentials, so nothing
+  # that touches the upstream release can push or open PRs.
+  resolve:
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+    outputs:
+      version: ${{ steps.read_version.outputs.version }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4
+        with:
+          persist-credentials: false
+
+      # The updater invokes Ruby (JSON parse + inline formula rewrite); set up Homebrew
+      # for its portable Ruby rather than relying on whatever the runner image ships.
+      - name: Set up Homebrew
+        uses: Homebrew/actions/setup-homebrew@24728b77430f9659b8d89068e4afe7f5fd0f973c # main
+
+      - name: Update formula
+        env:
+          # Read-only here (job is contents: read); only lifts the API rate limit for the
+          # release and asset-digest lookups.
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          # Never interpolate the dispatch input into the script text: a caller could
+          # break out of the quotes. Bind it as an env var and expand it quoted.
+          VERSION: ${{ inputs.version }}
+        run: |
+          if [ -n "$VERSION" ]; then
+            scripts/update-osewa.sh "$VERSION"
+          else
+            scripts/update-osewa.sh
+          fi
+
+      - name: Read updated version
+        id: read_version
+        run: |
+          # The formula has no version line (it is scanned from the URL), so read the tag.
+          VERSION="$(ruby -e 'puts File.read("Formula/osewa.rb")[%r{/releases/download/v([^/"]+)/}, 1]')"
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+
+      - name: Upload formula
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: osewa-formula
+          path: Formula/osewa.rb
+          if-no-files-found: error
+
+  # Install + test the single generated formula on every shipped platform. Each leg
+  # downloads the same artifact, so `brew install` checks that platform's pinned SHA (and
+  # all three bundled resources) against the live assets.
+  validate:
+    needs: resolve
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: true
+      matrix:
+        os: [ubuntu-24.04, ubuntu-24.04-arm, macos-26]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4
+        with:
+          persist-credentials: false
+
+      - name: Set up Homebrew
+        uses: Homebrew/actions/setup-homebrew@24728b77430f9659b8d89068e4afe7f5fd0f973c # main
+
+      - name: Link the checkout as the tap
+        # Tap-qualified brew commands resolve through Homebrew's taps dir, not the
+        # workspace. Symlink this checkout in so they validate exactly the formula below.
+        run: |
+          tap_dir="$(brew --repository)/Library/Taps/drod3763/homebrew-tap"
+          rm -rf "$tap_dir"
+          mkdir -p "$(dirname "$tap_dir")"
+          ln -s "$GITHUB_WORKSPACE" "$tap_dir"
+
+      - name: Use generated formula
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: osewa-formula
+          path: Formula
+
+      - name: Validate formula
+        run: brew style --formula drod3763/tap/osewa && brew audit --strict drod3763/tap/osewa
+
+      - name: Install and test formula
+        run: |
+          brew install --formula drod3763/tap/osewa
+          brew test drod3763/tap/osewa
+
+  # Write-enabled, but never installs Homebrew or touches the upstream release. Commits
+  # only the formula artifact that `resolve` produced and `validate` installed.
+  pull-request:
+    needs: [resolve, validate]
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+      pull-requests: write
+    steps:
+      - name: Checkout
+        uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4
+
+      - name: Download formula
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: osewa-formula
+          path: Formula
+
+      - name: Check version
+        env:
+          VERSION: ${{ needs.resolve.outputs.version }}
+        run: |
+          if [[ ! "$VERSION" =~ ^[0-9]+(\.[0-9]+)+$ ]]; then
+            echo "Unexpected version: $VERSION" >&2
+            exit 1
+          fi
+
+      - name: Create pull request
+        uses: peter-evans/create-pull-request@22a9089034f40e5a961c8808d113e2c98fb63676 # v7
+        with:
+          # PAT so test-bot runs on the PR without manual approval (GITHUB_TOKEN-opened
+          # PRs are held at action_required). Falls back to GITHUB_TOKEN if unset.
+          token: ${{ secrets.TAP_PR_TOKEN || secrets.GITHUB_TOKEN }}
+          branch: update-osewa-${{ needs.resolve.outputs.version }}
+          title: "osewa ${{ needs.resolve.outputs.version }}"
+          commit-message: "osewa ${{ needs.resolve.outputs.version }}"
+          add-paths: Formula/osewa.rb
+          body: |
+            Automated update for `Formula/osewa.rb`.
+
+            - updates the release URLs (native download + three bundled platform builds)
+            - refreshes the three SHA256 values, each checked against upstream's SHA256SUMS and the GitHub asset digest
+            - validated by install + test on Linux x86_64/aarch64 and macOS aarch64
