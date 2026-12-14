@@ -1,0 +1,7 @@
+# Read by `brew style` and test-bot's tap-syntax step, which run shellcheck with --enable=all.
+#
+# SC2311 (optional check): bash turns errexit off inside a function called from $(...).
+# Every updater function used that way returns its failing status (a single command, a
+# pipeline under pipefail, or an explicit exit), and `x="$(f)"` under set -e exits on that
+# status, so the scripts already fail closed. Keep new helpers in that shape.
+disable=SC2311

@@ -13,7 +13,8 @@ then
   exit 1
 fi
 
-detect_latest() {
+detect_latest()
+{
   # shellcheck disable=SC2016
   curl -fsSL "https://api.github.com/repos/truenas/truenas-mcp/releases/latest" |
     ruby -rjson -e 'puts JSON.parse($stdin.read).fetch("tag_name")'

@@ -13,7 +13,8 @@ then
   exit 1
 fi
 
-detect_latest() {
+detect_latest()
+{
   curl -fsSL "https://api.github.com/repos/drod3763/herdr-mx/releases/latest" |
     ruby -rjson -e 'puts JSON.parse(STDIN.read).fetch("tag_name")'
 }
@@ -64,7 +65,8 @@ trap 'rm -rf "${workdir}"' EXIT
 
 # Download an asset and its detached signature, verify the signature against the pinned
 # key (fail closed on a missing or invalid signature), then print the SHA256.
-sha_for_asset() {
+sha_for_asset()
+{
   local name="$1"
   local file="${workdir}/${name}"
   curl -fsSL -o "${file}" "${base}/${name}"

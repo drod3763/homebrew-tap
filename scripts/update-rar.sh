@@ -22,7 +22,8 @@ formula_path="${repo_root}/Formula/rar.rb"
 arm_url="https://www.win-rar.com/fileadmin/winrar-versions/rarmacos-arm-${compact_version}.tar.gz"
 intel_url="https://www.win-rar.com/fileadmin/winrar-versions/rarmacos-x64-${compact_version}.tar.gz"
 
-sha_for_url() {
+sha_for_url()
+{
   local url="$1"
   if command -v shasum >/dev/null 2>&1
   then

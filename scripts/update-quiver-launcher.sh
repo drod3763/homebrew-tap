@@ -16,7 +16,8 @@ fi
 
 # Fetch a GitHub API URL, adding the auth header only when a token is present (a token lifts
 # the unauthenticated rate limit shared by every job on a runner's public IP).
-gh_api_get() {
+gh_api_get()
+{
   if [[ -n "${GITHUB_TOKEN:-}" ]]
   then
     curl -fsSL -H "Authorization: Bearer ${GITHUB_TOKEN}" "$1"
@@ -68,7 +69,8 @@ gh_api_get "https://api.github.com/repos/${repo}/releases/tags/${tag}" >"${relea
 # which is also what happens if a stable release drops the per-arch Portable.zip layout
 # (the 4.x line ships a universal DMG): the cask then needs a manual migration.
 # This runs inside $(...), where bash turns errexit off, so every step fails explicitly.
-verified_sha() {
+verified_sha()
+{
   local asset="$1" published sha
   printf 'Looking up GitHub digest for %s...\n' "${asset}" >&2
   published="$(
