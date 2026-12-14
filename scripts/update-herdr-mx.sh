@@ -81,21 +81,18 @@ sha_for_asset()
 
 printf 'Verifying + hashing macOS arm64...\n'
 macos_arm_sha="$(sha_for_asset "herdr-macos-aarch64")"
-printf 'Verifying + hashing macOS x86_64...\n'
-macos_intel_sha="$(sha_for_asset "herdr-macos-x86_64")"
 printf 'Verifying + hashing Linux arm64...\n'
 linux_arm_sha="$(sha_for_asset "herdr-linux-aarch64")"
 printf 'Verifying + hashing Linux x86_64...\n'
 linux_intel_sha="$(sha_for_asset "herdr-linux-x86_64")"
 
 FORMULA_PATH="${formula_path}" VERSION="${version}" TAG="${tag}" \
-  MACOS_ARM_SHA="${macos_arm_sha}" MACOS_INTEL_SHA="${macos_intel_sha}" \
+  MACOS_ARM_SHA="${macos_arm_sha}" \
   LINUX_ARM_SHA="${linux_arm_sha}" LINUX_INTEL_SHA="${linux_intel_sha}" ruby -e '
 path = ENV.fetch("FORMULA_PATH")
 version = ENV.fetch("VERSION")
 tag = ENV.fetch("TAG")
 macos_arm_sha = ENV.fetch("MACOS_ARM_SHA")
-macos_intel_sha = ENV.fetch("MACOS_INTEL_SHA")
 linux_arm_sha = ENV.fetch("LINUX_ARM_SHA")
 linux_intel_sha = ENV.fetch("LINUX_INTEL_SHA")
 
@@ -108,15 +105,10 @@ updated = content.sub(/version "[^"]+"/, %(version "#{version}"))
 # revision carried into a new version would yield e.g. 0.8.0-mx.1_1. A bump resets it.
 updated.sub!(/^\s*revision\s+\d+\s*\n/, "")
 
-macos_block = "  on_macos do\n" \
-              "    if Hardware::CPU.arm?\n" \
-              "      url \"#{base}/herdr-macos-aarch64\"\n" \
-              "      sha256 \"#{macos_arm_sha}\"\n" \
-              "    else\n" \
-              "      url \"#{base}/herdr-macos-x86_64\"\n" \
-              "      sha256 \"#{macos_intel_sha}\"\n" \
-              "    end\n" \
-              "  end\n"
+# Apple Silicon only on macOS (Homebrew moved Intel macOS to Tier 3 in September 2026):
+# the macOS arm64 build is the top-level url/sha256, and on_linux overrides it.
+raise "Failed to update #{path}: top-level url not found" unless updated.sub!(/^  url "[^"]+"$/, %(  url "#{base}/herdr-macos-aarch64"))
+raise "Failed to update #{path}: top-level sha256 not found" unless updated.sub!(/^  sha256 "[0-9a-f]{64}"$/, %(  sha256 "#{macos_arm_sha}"))
 
 linux_block = "  on_linux do\n" \
               "    if Hardware::CPU.arm?\n" \
@@ -129,10 +121,9 @@ linux_block = "  on_linux do\n" \
               "  end\n"
 
 raise "Failed to update #{path}: version line not found" unless content =~ /version "[^"]+"/
-raise "Failed to update #{path}: on_macos block not found" unless updated.sub!(/  on_macos do\n.*?\n  end\n/m, macos_block)
 raise "Failed to update #{path}: on_linux block not found" unless updated.sub!(/  on_linux do\n.*?\n  end\n/m, linux_block)
 
-[macos_arm_sha, macos_intel_sha, linux_arm_sha, linux_intel_sha].each do |sha|
+[macos_arm_sha, linux_arm_sha, linux_intel_sha].each do |sha|
   raise "Failed to update #{path}: missing #{sha}" unless updated.include?(sha)
 end
 raise "Failed to update #{path}: version" unless updated.include?(%(version "#{version}"))
@@ -142,6 +133,5 @@ File.write(path, updated)
 
 printf 'Updated %s to %s\n' "${formula_path}" "${tag}"
 printf 'macOS arm64:   %s\n' "${macos_arm_sha}"
-printf 'macOS x86_64:  %s\n' "${macos_intel_sha}"
 printf 'Linux arm64:   %s\n' "${linux_arm_sha}"
 printf 'Linux x86_64:  %s\n' "${linux_intel_sha}"

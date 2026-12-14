@@ -1,7 +1,9 @@
 class HerdrMx < Formula
   desc "Terminal workspace manager for AI coding agents (drod3763 fork)"
   homepage "https://github.com/drod3763/herdr-mx"
+  url "https://github.com/drod3763/herdr-mx/releases/download/v0.7.3-mx.1/herdr-macos-aarch64"
   version "0.7.3-mx.1"
+  sha256 "bab13dc597bee78c6ef5d871986c354e3abf0b69ee7d84805b4cbe52eca4018c"
   license "AGPL-3.0-or-later"
   livecheck do
     url :stable
@@ -15,14 +17,10 @@ class HerdrMx < Formula
   # use the checksum-verified (sha256) prebuilt binaries below. `brew pr-pull`
   # will re-add a matching bottle block on the next release.
 
+  # Apple Silicon only on macOS: Homebrew moved Intel macOS to Tier 3 in September 2026,
+  # and this tap no longer ships or tests Intel Mac builds. on_linux overrides the URL.
   on_macos do
-    if Hardware::CPU.arm?
-      url "https://github.com/drod3763/herdr-mx/releases/download/v0.7.3-mx.1/herdr-macos-aarch64"
-      sha256 "bab13dc597bee78c6ef5d871986c354e3abf0b69ee7d84805b4cbe52eca4018c"
-    else
-      url "https://github.com/drod3763/herdr-mx/releases/download/v0.7.3-mx.1/herdr-macos-x86_64"
-      sha256 "511d2625fc1ddd8b710b6df002e858f3acb3fa97f994644552d2d5db05503180"
-    end
+    depends_on arch: :arm64
   end
 
   on_linux do

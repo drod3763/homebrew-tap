@@ -1,11 +1,8 @@
 cask "quiver-launcher" do
-  arch arm: "arm64", intel: "x64"
-
   version "3.5.1"
-  sha256 arm:   "be091cb526402333605a0b19da7daf23dd397a7e58eb5a073cd75e35c49acd35",
-         intel: "3feafb7e54a92044ccc6dab3a7e9bfc158393fae555f297447741f4975959509"
+  sha256 "be091cb526402333605a0b19da7daf23dd397a7e58eb5a073cd75e35c49acd35"
 
-  url "https://github.com/tgeorgiadis/quiver-launcher/releases/download/v#{version}/QuiverLauncher-osx-#{arch}-Portable.zip"
+  url "https://github.com/tgeorgiadis/quiver-launcher/releases/download/v#{version}/QuiverLauncher-osx-arm64-Portable.zip"
   name "Quiver Launcher"
   desc "Launcher for community game ports, recompilations and recreations"
   homepage "https://quiverlauncher.com/"
@@ -17,6 +14,9 @@ cask "quiver-launcher" do
 
   # The app ships Velopack's updater (UpdateMac) and updates itself in place.
   auto_updates true
+  # Apple Silicon only: Homebrew moved Intel macOS to Tier 3 in September 2026, and this
+  # tap no longer ships or tests Intel Mac builds.
+  depends_on arch: :arm64
   depends_on macos: :monterey
 
   app "QuiverLauncher.app"

@@ -98,31 +98,26 @@ verified_sha()
   printf '%s\n' "${sha}"
 }
 
+# Apple Silicon only: Homebrew moved Intel macOS to Tier 3 in September 2026.
 sha_arm="$(verified_sha "QuiverLauncher-osx-arm64-Portable.zip")"
-sha_intel="$(verified_sha "QuiverLauncher-osx-x64-Portable.zip")"
 
-CASK_PATH="${cask_path}" VERSION="${version}" SHA_ARM="${sha_arm}" SHA_INTEL="${sha_intel}" ruby -e '
+CASK_PATH="${cask_path}" VERSION="${version}" SHA_ARM="${sha_arm}" ruby -e '
 path = ENV.fetch("CASK_PATH")
 version = ENV.fetch("VERSION")
 sha_arm = ENV.fetch("SHA_ARM")
-sha_intel = ENV.fetch("SHA_INTEL")
 raise "Refusing to write a non-sha256 arm checksum" unless sha_arm.match?(/\A[0-9a-f]{64}\z/)
-raise "Refusing to write a non-sha256 intel checksum" unless sha_intel.match?(/\A[0-9a-f]{64}\z/)
 
 content = File.read(path)
-raise "Failed to update #{path}: version line not found" unless content =~ /version "[^"]+"/
-raise "Failed to update #{path}: arm sha256 not found" unless content =~ /sha256 arm:\s+"[^"]+"/
-raise "Failed to update #{path}: intel sha256 not found" unless content =~ /intel: "[0-9a-f]{64}"/
+raise "Failed to update #{path}: version line not found" unless content =~ /^  version "[^"]+"$/
+raise "Failed to update #{path}: sha256 line not found" unless content =~ /^  sha256 "[0-9a-f]{64}"$/
 
-updated = content.sub(/version "[^"]+"/, %(version "#{version}"))
-updated = updated.sub(/(sha256 arm:\s+)"[^"]+"/) { %(#{Regexp.last_match(1)}"#{sha_arm}") }
-updated = updated.sub(/intel: "[0-9a-f]{64}"/, %(intel: "#{sha_intel}"))
+updated = content.sub(/^  version "[^"]+"$/, %(  version "#{version}"))
+updated = updated.sub(/^  sha256 "[0-9a-f]{64}"$/, %(  sha256 "#{sha_arm}"))
 
 raise "Failed to update #{path}: version" unless updated.include?(%(version "#{version}"))
-raise "Failed to update #{path}: arm sha256" unless updated.include?(%("#{sha_arm}"))
-raise "Failed to update #{path}: intel sha256" unless updated.include?(%(intel: "#{sha_intel}"))
+raise "Failed to update #{path}: sha256" unless updated.include?(%(sha256 "#{sha_arm}"))
 
 File.write(path, updated)
 '
 
-printf 'Updated %s to %s (arm %s, intel %s)\n' "${cask_path}" "${version}" "${sha_arm}" "${sha_intel}"
+printf 'Updated %s to %s (arm64 %s)\n' "${cask_path}" "${version}" "${sha_arm}"

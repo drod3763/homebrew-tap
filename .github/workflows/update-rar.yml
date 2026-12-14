@@ -93,5 +93,5 @@ jobs:
             Automated update for `Formula/rar.rb`.
 
             - updates version
-            - refreshes ARM and Intel URLs
-            - refreshes ARM and Intel SHA256 values
+            - refreshes the Apple Silicon URL
+            - refreshes the Apple Silicon SHA256 value
