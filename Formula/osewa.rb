@@ -59,12 +59,13 @@ class Osewa < Formula
       end
     end
 
-    # Self-update disabled by design: osewa's update replaces its own executable
-    # (here, the Cellar copy), so updates ship through this tap instead.
-    # OSEWA_AUTO_UPDATE overrides `osewa set auto-update`.
-    (bin/"osewa").write_env_script libexec/"osewa",
-                                   OSEWA_AUTO_UPDATE: "off",
-                                   OSEWA_DIST:        opt_libexec/"dist"
+    # bin/osewa must be the binary itself, not a write_env_script wrapper. moshi-hook
+    # (Moshi's host daemon) keeps a running osewa server only when it has the same
+    # content as the osewa it finds on PATH. A wrapper script never matches, so
+    # moshi-hook restarts the server on every device enroll, fights the brew service,
+    # and Moshi hangs at "Setting up Osewa on the host". Self-update stays off for the
+    # server through the service env below; for the CLI, see the caveats.
+    bin.install_symlink libexec/"osewa"
   end
 
   def caveats
@@ -76,7 +77,13 @@ class Osewa < Formula
 
       Use that instead of `osewa service install`, which writes its own launchd/systemd
       unit. Upgrade with `brew upgrade osewa`, not `osewa update` (which would replace the
-      Homebrew-managed binary); self-update checks are turned off.
+      Homebrew-managed binary). The brew service runs with self-update off; to turn off
+      the CLI's update checks too:
+        osewa set auto-update off
+
+      To let `osewa login` install on a host of another OS/arch without downloading
+      that build, point it at the bundled builds:
+        export OSEWA_DIST=#{opt_libexec}/dist
 
       When logging in to a host where osewa came from Homebrew, pass --no-install so
       login uses that osewa instead of uploading one to ~/.local/bin:
