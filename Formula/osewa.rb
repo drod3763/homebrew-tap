@@ -4,6 +4,7 @@ class Osewa < Formula
   url "https://github.com/rjyo/osewa/releases/download/v0.1.9/osewa-darwin-arm64.gz"
   sha256 "1a99f0df139ee9003384c2db44b72938acba02d25f82908dc19155efaf273340"
   license "Apache-2.0"
+  revision 1
 
   livecheck do
     url :stable
