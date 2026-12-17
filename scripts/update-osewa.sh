@@ -117,9 +117,26 @@ shas = {
 }
 
 updated = File.read(path)
-# Drop any manual revision line on an upstream bump: revision is a per-version counter, so a
-# stale one carried into a new version would yield e.g. 0.2.0_1. A bump resets it.
-updated = updated.sub(/^\s*revision\s+\d+\s*\n/, "")
+current_tags = updated.scan(%r{/releases/download/(v[^/"]+)/osewa-}).flatten.uniq
+raise "Failed to update #{path}: expected one pinned tag, found #{current_tags.inspect}" unless current_tags.length == 1
+
+if current_tags.first == tag
+  # Same-tag re-pin (the weekly run when upstream has no newer release). Keep the revision:
+  # it marks a packaging fix such as 0.1.9_1, and dropping it would roll installs back to
+  # 0.1.9. Refuse replaced assets: new bytes under an unchanged package version would reach
+  # fresh installs only, so a maintainer has to review them and ship them with a revision bump.
+  shas.each do |platform, sha|
+    pinned = updated.scan(%r{/osewa-#{platform}\.gz"\n\s*sha256 "([0-9a-f]{64})"}).flatten.uniq
+    next if pinned == [sha]
+
+    raise "#{tag} osewa-#{platform}.gz changed upstream (pinned #{pinned.join(", ")}, release now #{sha}); " \
+          "review the new asset, then pin it by hand with a revision bump"
+  end
+else
+  # Drop any manual revision line on an upstream bump: revision is a per-version counter, so a
+  # stale one carried into a new version would yield e.g. 0.2.0_1. A bump resets it.
+  updated = updated.sub(/^\s*revision\s+\d+\s*\n/, "")
+end
 
 shas.each do |platform, sha|
   pair = %r{url "https://github\.com/rjyo/osewa/releases/download/v[^/"]+/osewa-#{platform}\.gz"\n(\s*)sha256 "[0-9a-f]{64}"}
