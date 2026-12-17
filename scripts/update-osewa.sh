@@ -104,8 +104,8 @@ do
   shas+=("${actual}")
 done
 
-# Each asset appears twice in the formula: once as the native download (the top-level url for
-# macOS arm64, on_linux for Linux) and once as a resource bundled into libexec/dist. Rewrite both url/sha256 pairs per asset.
+# Each asset appears once in the formula, as the native download (the top-level url for macOS
+# arm64, on_linux for Linux). Rewrite its url/sha256 pair.
 FORMULA_PATH="${formula_path}" TAG="${tag}" \
   DARWIN_ARM64_SHA="${shas[0]}" LINUX_AMD64_SHA="${shas[1]}" LINUX_ARM64_SHA="${shas[2]}" ruby -e '
 path = ENV.fetch("FORMULA_PATH")
@@ -141,10 +141,10 @@ end
 shas.each do |platform, sha|
   pair = %r{url "https://github\.com/rjyo/osewa/releases/download/v[^/"]+/osewa-#{platform}\.gz"\n(\s*)sha256 "[0-9a-f]{64}"}
   count = updated.scan(pair).length
-  raise "Failed to update #{path}: expected 2 url/sha256 pairs for #{platform}, found #{count}" unless count == 2
+  raise "Failed to update #{path}: expected 1 url/sha256 pair for #{platform}, found #{count}" unless count == 1
 
   updated = updated.gsub(pair) { %(url "https://github.com/rjyo/osewa/releases/download/#{tag}/osewa-#{platform}.gz"\n#{Regexp.last_match(1)}sha256 "#{sha}") }
-  raise "Failed to update #{path}: #{platform} sha256" unless updated.scan(sha).length == 2
+  raise "Failed to update #{path}: #{platform} sha256" unless updated.scan(sha).length == 1
 end
 
 stale = updated.scan(%r{/releases/download/(v[^/"]+)/}).flatten.uniq - [tag]

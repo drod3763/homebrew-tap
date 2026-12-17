@@ -62,8 +62,8 @@ jobs:
           if-no-files-found: error
 
   # Install + test the single generated formula on every shipped platform. Each leg
-  # downloads the same artifact, so `brew install` checks that platform's pinned SHA (and
-  # all three bundled resources) against the live assets.
+  # downloads the same artifact, so `brew install` checks that platform's pinned SHA against
+  # the live asset.
   validate:
     needs: resolve
     permissions:
@@ -145,6 +145,6 @@ jobs:
           body: |
             Automated update for `Formula/osewa.rb`.
 
-            - updates the release URLs (native download + three bundled platform builds)
+            - updates the three release URLs (macOS arm64, Linux x86_64, Linux arm64)
             - refreshes the three SHA256 values, each checked against upstream's SHA256SUMS and the GitHub asset digest
             - validated by install + test on Linux x86_64/aarch64 and macOS aarch64
