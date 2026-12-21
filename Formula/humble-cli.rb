@@ -1,8 +1,8 @@
 class HumbleCli < Formula
   desc "CLI for downloading your Humble Bundle purchases"
   homepage "https://github.com/smbl64/humble-cli"
-  url "https://github.com/smbl64/humble-cli/archive/refs/tags/v0.23.2.tar.gz"
-  sha256 "1376ae8f071f48d389637147bb26967a24dc8a25513a78796947fff5af40b5bd"
+  url "https://github.com/smbl64/humble-cli/archive/refs/tags/v2.0.2.tar.gz"
+  sha256 "7f1a4750deb6dcc9739de3220cbda036a42401905507ab2cd1f506e5d7a5dfa9"
   license "MIT"
 
   livecheck do
