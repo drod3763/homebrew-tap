@@ -15,9 +15,9 @@ cask "nono" do
   # homebrew-core has a formula also named `nono`. Its bottle is built from source and is
   # only ad-hoc, linker signed (no team ID), while this cask installs upstream's Developer
   # ID signed, notarized release binary. Casks cannot declare a formula conflict (Homebrew
-  # accepts only `conflicts_with cask:`), but both install `bin/nono`, so the `binary`
-  # stanza refuses to overwrite a linked formula. Run `brew uninstall --formula nono`
-  # before installing this cask.
+  # accepts only `conflicts_with cask:`), and when the formula already owns `bin/nono` the
+  # `binary` stanza only warns and skips the link, so the install would succeed while
+  # `nono` still ran the formula's build. The first preflight step below fails instead.
 
   # Apple Silicon only: Homebrew moved Intel macOS to Tier 3 in September 2026, and this
   # tap no longer ships or tests Intel Mac builds.
@@ -30,7 +30,20 @@ cask "nono" do
   # link any binary that is not Developer ID signed by nono's publisher (team 54DFBSV5GX)
   # with the expected identifier. codesign exits non-zero when the requirement fails, and
   # that aborts the install before `bin/nono` is linked. Steps run in the staged dir.
+  #
+  # Before that, refuse to install while `bin/nono` resolves into the Cellar (the core
+  # formula is linked). This cask's own link resolves into the Caskroom, so upgrades pass.
   preflight_steps do
+    run "/bin/sh",
+        args: [
+          "-c",
+          'case "$(/usr/bin/readlink -f "$1" 2>/dev/null)" in "$2"/*) ' \
+          'echo "Error: $1 belongs to the nono formula. Run brew uninstall --formula nono, ' \
+          'then install this cask again." >&2; exit 1;; esac',
+          "sh",
+          "{{HOMEBREW_PREFIX}}/bin/nono",
+          "{{HOMEBREW_CELLAR}}",
+        ]
     run "/usr/bin/codesign",
         args:  [
           "--verify",
