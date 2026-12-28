@@ -1,6 +1,6 @@
 cask "pocket-sync" do
-  version "7.2.1"
-  sha256 "2c82fa294ef66d08f9596cd129e13424881ec1de731aba48509549c5bbaefe2e"
+  version "7.3.0"
+  sha256 "ee0d7e55c02a8d4fec95a6b4695180145df1d3a6f4884f0411d68d8ec184fe09"
 
   url "https://github.com/neil-morrison44/pocket-sync/releases/download/v#{version}/Pocket.Sync_#{version}_universal.dmg"
   name "Pocket Sync"
