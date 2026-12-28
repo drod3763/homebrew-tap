@@ -1,6 +1,6 @@
 cask "quiver-launcher" do
-  version "4.3.0"
-  sha256 "678c918910ac42aa1e2a377ef473e26d121e549e0c7161dc7aa904c457084860"
+  version "4.4.1"
+  sha256 "6ac527ad34723e01723b12454b28a7f5ef5eba5696be8fa6b615533760bfff9e"
 
   url "https://github.com/QuiverLauncher/quiver-launcher/releases/download/v#{version}/QuiverLauncher_#{version}_universal.dmg"
   name "Quiver Launcher"
